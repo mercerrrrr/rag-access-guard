@@ -4,7 +4,7 @@ import atexit
 from collections.abc import Callable, Generator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass
 from functools import cache, partial
 from threading import Event, Lock
@@ -18,6 +18,7 @@ from anyio.lowlevel import checkpoint
 from anyio.to_thread import run_sync
 from pydantic import ValidationError
 
+from rag_access_guard_api.adapters.worker_owner import ModelWorkerOwner
 from rag_access_guard_api.config import INFERENCE_RECOVERY_SECONDS
 from rag_access_guard_api.schemas.generation import (
     InferenceBusyError,
@@ -74,10 +75,12 @@ class InferenceRuntime:
         self._closed: bool = False
         self._generation_unavailable: bool = False
         self._model_available: bool = True
+        self._model_preparing: bool = False
         self._generation_principal: UUID | None = None
         self._embedding_busy: bool = False
         self._cancel_pending: Callable[[], bool] | None = None
         self._supervisor: OllamaSupervisor | None = None
+        self._model_worker: ModelWorkerOwner | None = None
         self.pre_admission_rejections: int = 0
         self.accepted_embedding_jobs: int = 0
         self.detached_embedding_waiters: int = 0
@@ -106,7 +109,7 @@ class InferenceRuntime:
             if self._closed or self._generation_unavailable:
                 self.pre_admission_rejections += 1
                 raise InferenceUnavailableError
-            if self._generation_principal is not None:
+            if self._generation_principal is not None or self._model_preparing:
                 self.pre_admission_rejections += 1
                 raise InferenceBusyError
             if not self._model_available:
@@ -135,18 +138,65 @@ class InferenceRuntime:
     def generation_busy(self) -> bool:
         """Read accepted admission independently of cached model readiness."""
         with self._lock:
-            return self._generation_principal is not None
+            return self._generation_principal is not None or self._model_preparing
 
     @property
     def model_available(self) -> bool:
         """Read the last verified model readiness independently of physical work."""
         with self._lock:
-            return self._model_available
+            return (
+                self._model_available
+                and not self._model_preparing
+                and (self._model_worker is None or self._model_worker.ready)
+            )
+
+    @property
+    def model_worker(self) -> ModelWorkerOwner | None:
+        """Expose this application's single contained model owner to its adapters."""
+        with self._lock:
+            return self._model_worker
+
+    def own_model_worker(self, worker: ModelWorkerOwner) -> None:
+        """Register one owner before its first spawn, never replace a live owner."""
+        with self._lock:
+            if self._closed or self._model_worker is not None:
+                raise InferenceUnavailableError
+            self._model_worker = worker
 
     def set_model_available(self, *, available: bool) -> None:
         """Update metadata readiness without changing physical quarantine."""
         with self._lock:
             self._model_available = available
+
+    def begin_idle_reclaim(self, worker: ModelWorkerOwner) -> bool:
+        """Close admission atomically before this idle owner's native cache is removed."""
+        with self._lock:
+            if (
+                self._closed
+                or self._model_preparing
+                or self._embedding_busy
+                or self._generation_principal is not None
+                or self._model_worker is not worker
+            ):
+                return False
+            self._model_available = False
+            return True
+
+    @contextmanager
+    def preparing_models(self) -> Generator[None]:
+        """Keep neutral preparation distinct from idle time between native stages."""
+        with self._lock:
+            if self._closed or self._generation_unavailable:
+                raise InferenceUnavailableError
+            if self._model_preparing or self._generation_principal is not None:
+                raise InferenceBusyError
+            self._model_preparing = True
+            self._model_available = False
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._model_preparing = False
 
     async def run_embedding[T](self, call: Callable[[], T]) -> T:
         """Cancel the waiter promptly, retaining capacity until actual Future completion."""
@@ -157,8 +207,11 @@ class InferenceRuntime:
                 raise InferenceUnavailableError
             if self._embedding_busy:
                 raise InferenceBusyError
+            if self._model_worker is not None:
+                self._model_worker.prepare_work()
             self._embedding_busy = True
-            future = self._executor.submit(call)
+            context = copy_context()
+            future = self._executor.submit(context.run, call)
             self._cancel_pending = future.cancel
             self.accepted_embedding_jobs += 1
         future.add_done_callback(partial(self._embedding_completed, completed=completed))
@@ -175,6 +228,9 @@ class InferenceRuntime:
         except anyio.get_cancelled_exc_class():
             with self._lock:
                 self.detached_embedding_waiters += 1
+                worker = self._model_worker
+                if worker is not None and not future.done():
+                    worker.cancel()
             _ = future.cancel()
             raise
 
@@ -193,9 +249,10 @@ class InferenceRuntime:
                     "unavailable"
                     if self._closed or self._generation_unavailable
                     else "busy"
-                    if self._generation_principal is not None
+                    if self._generation_principal is not None or self._model_preparing
                     else "unavailable"
                     if not self._model_available
+                    or (self._model_worker is not None and not self._model_worker.ready)
                     else "ready"
                 ),
                 embeddings=(
@@ -225,6 +282,9 @@ class InferenceRuntime:
         with self._lock:
             self._closed = True
             cancel = self._cancel_pending
+            worker = self._model_worker
+        if worker is not None:
+            worker.close()
         if cancel is not None:
             _ = cancel()
         self._executor.shutdown(wait=False, cancel_futures=True)

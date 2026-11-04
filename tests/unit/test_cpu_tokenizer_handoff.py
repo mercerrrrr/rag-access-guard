@@ -23,6 +23,43 @@ class CyclicTokenCounter(E5TokenCounter):
         self.cycle: CyclicTokenCounter = self
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize(("mode", "released"), [("standard", False), ("local-fast-v1", True)])
+async def test_fast_small_profile_releases_only_the_api_ingestion_tokenizer(
+    cached_tokenizer: ReferenceType[E5TokenCounter],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    *,
+    released: bool,
+) -> None:
+    # Given a cached API counter after input validation and a separate model worker.
+    profile = get_model_profile("qwen25-extractive-small-demo-v3")
+    monkeypatch.setenv("RAG_ACCESS_GUARD_MODEL_PROFILE", profile.profile_id)
+    monkeypatch.setenv("RAG_ACCESS_GUARD_LLM_ADAPTER", "ollama")
+    monkeypatch.setenv("RAG_ACCESS_GUARD_RUNTIME_PROFILE", mode)
+    monkeypatch.setenv("RAG_ACCESS_GUARD_LOOPBACK_DEVELOPMENT", "true")
+    monkeypatch.setenv("RAG_ACCESS_GUARD_AUTH_ORIGIN", "http://127.0.0.1:4173")
+    monkeypatch.setenv("RAG_ACCESS_GUARD_RELEVANCE_CONFIG_PATH", str(tmp_path / "relevance.json"))
+
+    def respond(_: httpx2.Request) -> httpx2.Response:
+        assert (cached_tokenizer() is None) == released
+        return httpx2.Response(
+            200,
+            json={
+                "done": True,
+                "message": {"role": "assistant", "content": '{"supported":[true]}'},
+            },
+        )
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond)) as client:
+        # When generation takes over, then fast mode releases the API-only counter first.
+        adapter = OllamaAdapter(client, manifest=profile.manifest)
+        _ = await adapter.generate(
+            user_input="QUESTION", system_supplied_context=context_for(PASSAGE)
+        )
+
+
 @pytest.fixture
 def cached_tokenizer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

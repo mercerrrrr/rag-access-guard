@@ -133,6 +133,32 @@ class IsolatedE5EmbeddingAdapter(E5EmbeddingAdapter):
     def _encode(
         self, texts: tuple[str, ...], kind: Literal["query", "passage"]
     ) -> tuple[tuple[float, ...], ...]:
+        if os.environ.get("RAG_ACCESS_GUARD_RUNTIME_PROFILE") == "local-fast-v1":
+            from uuid import uuid4  # noqa: PLC0415
+
+            from rag_access_guard_api.adapters.fast_runtime import get_worker  # noqa: PLC0415
+            from rag_access_guard_api.config import Settings  # noqa: PLC0415
+            from rag_access_guard_api.schemas.embedding_work import (  # noqa: PLC0415
+                EmbeddingWorkRequest,
+                EmbeddingWorkResponse,
+            )
+
+            worker = get_worker(Settings())
+            if not texts:
+                raise EmbeddingError
+            vectors: list[tuple[float, ...]] = []
+            for start in range(0, len(texts), 16):
+                batch = texts[start : start + 16]
+                response = worker.perform(
+                    EmbeddingWorkRequest(
+                        nonce=uuid4(), path=self.path.resolve(), texts=batch, kind=kind
+                    )
+                )
+                if not isinstance(response, EmbeddingWorkResponse):
+                    raise EmbeddingError
+                validate_vectors(response.vectors, len(batch))
+                vectors.extend(response.vectors)
+            return tuple(vectors)
         from rag_access_guard_api.adapters.e5_process import (  # noqa: PLC0415
             EmbeddingProcessUncertainError,
             encode_isolated,

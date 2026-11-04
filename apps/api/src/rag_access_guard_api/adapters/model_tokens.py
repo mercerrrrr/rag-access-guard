@@ -38,11 +38,9 @@ class ModelTokenCounter:
             raw = path.read_bytes()
             if sha256(raw).hexdigest() != profile_for_manifest(manifest).tokenizer_sha256:
                 raise LLMUnavailableError
-            tokenizer = Tokenizer.from_str(raw.decode("utf-8"))
+            tokenizer = _parse_verified_tokenizer(raw)
         except OSError:
             raise LLMUnavailableError from None
-        tokenizer.no_padding()
-        tokenizer.no_truncation()
         object.__setattr__(self, "_tokenizer", tokenizer)
 
     @property
@@ -69,16 +67,31 @@ class ModelTokenCounter:
         )
 
 
-def get_model_counter(profile_id: str | None = None) -> ModelTokenCounter:
-    """Reuse only verified, immutable tokenizer state within the process."""
-    profile = get_model_profile(
-        profile_id or os.environ.get("RAG_ACCESS_GUARD_MODEL_PROFILE", "qwen3-thinking-legacy-v1")
-    )
+@cache
+def _parse_verified_tokenizer(raw: bytes) -> Tokenizer:
+    """Share immutable model artifacts only after each caller has verified their bytes."""
+    tokenizer = Tokenizer.from_str(raw.decode("utf-8"))
+    tokenizer.no_padding()
+    tokenizer.no_truncation()
+    return tokenizer
+
+
+def counter_for_manifest(manifest: GenerationManifest) -> ModelTokenCounter:
+    """Reuse the complete profile, including supported legacy budget overrides."""
+    profile = profile_for_manifest(manifest)
     path = os.environ.get(
         "RAG_ACCESS_GUARD_MODEL_TOKENIZER_PATH",
         f".cache/qwen3/{profile.manifest.tokenizer_revision}/tokenizer.json",
     )
     return _profile_counter(profile, path)
+
+
+def get_model_counter(profile_id: str | None = None) -> ModelTokenCounter:
+    """Reuse only verified, immutable tokenizer state within the process."""
+    profile = get_model_profile(
+        profile_id or os.environ.get("RAG_ACCESS_GUARD_MODEL_PROFILE", "qwen3-thinking-legacy-v1")
+    )
+    return counter_for_manifest(profile.manifest)
 
 
 @cache

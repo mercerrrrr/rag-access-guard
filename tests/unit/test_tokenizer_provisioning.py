@@ -50,6 +50,13 @@ done
     urls = tmp_path / "urls.txt"
     environment = os.environ.copy()
     environment["PATH"] = str(tmp_path) + os.pathsep + environment["PATH"]
+    bash_environment = tmp_path / "bash-environment"
+    _ = bash_environment.write_text(
+        'export PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd):$PATH"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    environment["BASH_ENV"] = bash_environment.as_posix()
     environment["URL_LOG"] = urls.as_posix()
     _ = environment.pop("RAG_ACCESS_GUARD_MODEL_TOKENIZER_PATH", None)
     bash = shutil.which("bash")

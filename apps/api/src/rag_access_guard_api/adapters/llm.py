@@ -142,7 +142,17 @@ async def initialize_llm(settings: Settings) -> None:
         except (LLMUnavailableError, InferenceUnavailableError, TimeoutError):
             current_runtime().set_model_available(available=False)
             return
-        current_runtime().set_model_available(available=True)
+        if settings.runtime_profile == "local-fast-v1":
+            from rag_access_guard_api.adapters.fast_runtime import warm_fast  # noqa: PLC0415
+
+            current_runtime().set_model_available(available=False)
+            try:
+                with anyio.fail_after(60):
+                    await warm_fast(settings, supervisor)
+            except (TimeoutError, InferenceUnavailableError, LLMUnavailableError):
+                return
+        else:
+            current_runtime().set_model_available(available=True)
 
 
 async def ensure_llm_available() -> None:

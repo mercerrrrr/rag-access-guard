@@ -22,7 +22,7 @@ def verify_e5_files(path: Path) -> None:
                 raise EmbeddingError
 
 
-def verify_e5_artifacts(path: Path) -> E5TokenCounter:
+def verify_e5_artifacts(path: Path, *, share_tokenizer_model: bool = False) -> E5TokenCounter:
     """Construct the tokenizer only when an inference worker needs its encoding."""
     verify_e5_files(path)
-    return E5TokenCounter(path / "tokenizer.json")
+    return E5TokenCounter(path / "tokenizer.json", share_model=share_tokenizer_model)

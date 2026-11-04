@@ -25,9 +25,11 @@ def average_pool(hidden: Tensor, mask: Tensor) -> Tensor:
 class E5Runtime:
     """Own one verified model; application Future admission bounds physical CPU work."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, share_tokenizer_model: bool = False) -> None:
         """Read only pinned local artifacts, never pickle or remote executable code."""
-        self.tokenizer: E5TokenCounter = verify_e5_artifacts(path)
+        self.tokenizer: E5TokenCounter = verify_e5_artifacts(
+            path, share_tokenizer_model=share_tokenizer_model
+        )
         torch.set_num_threads(2)
         self.model: BertModel = BertModel.from_pretrained(
             str(path), local_files_only=True, use_safetensors=True, attn_implementation="eager"

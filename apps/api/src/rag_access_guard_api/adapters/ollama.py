@@ -14,7 +14,11 @@ from rag_access_guard_api.adapters.inference_runtime import (
     InferenceUnavailableError,
     current_runtime,
 )
-from rag_access_guard_api.adapters.model_tokens import ModelTokenCounter, get_model_counter
+from rag_access_guard_api.adapters.model_tokens import (
+    ModelTokenCounter,
+    counter_for_manifest,
+    get_model_counter,
+)
 from rag_access_guard_api.adapters.ollama_http import (
     TIMEOUT_SECONDS,
     RequestDispatch,
@@ -28,7 +32,7 @@ from rag_access_guard_api.adapters.tokenizer import (
     TokenizerUnavailableError,
     release_cached_tokenizer,
 )
-from rag_access_guard_api.config import INFERENCE_RECOVERY_SECONDS
+from rag_access_guard_api.config import INFERENCE_RECOVERY_SECONDS, Settings
 from rag_access_guard_api.schemas.generation import GenerationUnavailable as LLMUnavailableError
 from rag_access_guard_api.services.evidence_context import evidence_passages
 from rag_access_guard_api.services.evidence_mask import mask_schema, render_mask
@@ -78,7 +82,7 @@ class OllamaAdapter:
             self._runtime.own_supervisor(supervisor) if supervisor is not None else None
         )
         self.counter: ModelTokenCounter = (
-            get_model_counter() if manifest is None else ModelTokenCounter(manifest)
+            get_model_counter() if manifest is None else counter_for_manifest(manifest)
         )
         self.manifest: GenerationManifest = self.counter.manifest
         self.profile: ModelProfile = profile_for_manifest(self.manifest)
@@ -141,6 +145,12 @@ class OllamaAdapter:
             ],
             "options": TypeAdapter[JsonValue](JsonValue).validate_python(self.profile.options()),
         }
+        settings = Settings()
+        if settings.runtime_profile == "local-fast-v1":
+            options = dict(self.profile.options())
+            options["num_thread"] = settings.local_fast_threads
+            payload["options"] = TypeAdapter[JsonValue](JsonValue).validate_python(options)
+            payload["keep_alive"] = 300
         match self.manifest:
             case SmallExtractiveManifest():
                 entries = evidence_passages(system_supplied_context)
@@ -165,11 +175,13 @@ class OllamaAdapter:
         match self.manifest:
             case CpuExtractiveManifest():
                 await run_sync(release_cached_tokenizer)
+            case SmallExtractiveManifest():
+                if Settings().runtime_profile == "local-fast-v1":
+                    await run_sync(release_cached_tokenizer)
             case (
                 ModelManifest()
                 | InstructManifest()
                 | SmallInstructManifest()
-                | SmallExtractiveManifest()
                 | ExtractiveManifest()
                 | TextExtractiveManifest()
             ):

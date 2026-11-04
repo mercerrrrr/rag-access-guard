@@ -1,3 +1,5 @@
+from .models import Model
+
 class Encoding:
     @property
     def ids(self) -> list[int]: ...
@@ -5,6 +7,10 @@ class Encoding:
     def offsets(self) -> list[tuple[int, int]]: ...
 
 class Tokenizer:
+    @property
+    def model(self) -> Model: ...
+    @model.setter
+    def model(self, value: Model) -> None: ...
     @staticmethod
     def from_str(json: str) -> Tokenizer: ...
     @staticmethod

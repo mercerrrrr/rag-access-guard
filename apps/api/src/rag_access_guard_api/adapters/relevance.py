@@ -1,10 +1,12 @@
 """Bounded CPU relevance scoring before one stateless generation request."""
 
 import math
+import os
 import sys
 from functools import partial
 from pathlib import Path
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import ValidationError
 
@@ -35,6 +37,20 @@ def classify_relevance(scores: tuple[float, ...]) -> EvidenceRoute:
 def _score(path: Path, question: str, entries: tuple[EvidencePassage, ...]) -> tuple[float, ...]:
     """Keep all native relevance allocations outside the Windows API process."""
     texts = tuple(entry.text for entry in entries)
+    if os.environ.get("RAG_ACCESS_GUARD_RUNTIME_PROFILE") == "local-fast-v1":
+        from rag_access_guard_api.adapters.fast_runtime import get_worker  # noqa: PLC0415
+        from rag_access_guard_api.config import Settings  # noqa: PLC0415
+        from rag_access_guard_api.schemas.relevance_work import (  # noqa: PLC0415
+            RelevanceWorkRequest,
+            RelevanceWorkResponse,
+        )
+
+        response = get_worker(Settings()).perform(
+            RelevanceWorkRequest(nonce=uuid4(), config_path=path, question=question, texts=texts)
+        )
+        if not isinstance(response, RelevanceWorkResponse):
+            raise GenerationUnavailable
+        return response.scores
     if sys.platform != "win32":
         from rag_access_guard_api.adapters.relevance_runtime import score_local  # noqa: PLC0415
 

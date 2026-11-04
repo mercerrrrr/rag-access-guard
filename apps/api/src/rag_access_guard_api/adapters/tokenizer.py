@@ -9,6 +9,11 @@ from typing import Final, Literal
 
 from tokenizers import Tokenizer
 
+from rag_access_guard_api.adapters.tokenizer_models import (
+    TokenizerArtifactError,
+    load_shared_tokenizer,
+)
+
 MODEL_REVISION: Final = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 TOKENIZER_IDENTITY: Final = f"intfloat/multilingual-e5-small@{MODEL_REVISION}:content-no-special"
 TOKENIZER_SHA256: Final = "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
@@ -21,11 +26,17 @@ class TokenizerUnavailableError(RuntimeError):
 class E5TokenCounter:
     """Keep one read-only native tokenizer for counting and source offsets."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, share_model: bool = False) -> None:
         """Verify the pinned artifact before constructing the native tokenizer."""
-        if sha256(path.read_bytes()).hexdigest() != TOKENIZER_SHA256:
-            raise TokenizerUnavailableError
-        self._tokenizer: Tokenizer = Tokenizer.from_file(str(path))
+        if share_model:
+            try:
+                self._tokenizer: Tokenizer = load_shared_tokenizer(path, TOKENIZER_SHA256)
+            except TokenizerArtifactError:
+                raise TokenizerUnavailableError from None
+        else:
+            if sha256(path.read_bytes()).hexdigest() != TOKENIZER_SHA256:
+                raise TokenizerUnavailableError
+            self._tokenizer = Tokenizer.from_file(str(path))
         self._tokenizer.no_padding()
         self._tokenizer.no_truncation()
 

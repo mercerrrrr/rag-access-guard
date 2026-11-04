@@ -46,8 +46,22 @@ def evaluation_metadata(settings: Settings, readiness: SystemStatus) -> Evaluati
     ):
         raise InferenceUnavailableError
     retrieval = load_retrieval_config(settings.retrieval_config_path)
+    identity = profile_hash(profile)
+    if settings.runtime_profile == "local-fast-v1":
+        identity = sha256(
+            json.dumps(
+                {
+                    "model_profile": identity,
+                    "runtime_profile": settings.runtime_profile,
+                    "keep_alive_seconds": 300,
+                    "num_thread": settings.local_fast_threads,
+                    "worker_recipe": "contained-e5-relevance-v1",
+                },
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
     return EvaluationMetadata(
-        profile_hash=profile_hash(profile),
+        profile_hash=identity,
         model_digest=profile.manifest.model_digest,
         renderer_identity=profile.renderer_revision,
         retrieval_config_hash=retrieval.computed_hash(),
