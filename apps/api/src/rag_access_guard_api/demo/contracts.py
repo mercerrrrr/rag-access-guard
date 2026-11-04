@@ -22,6 +22,9 @@ class DemoRuntime(CorpusValue):
     web_port: Annotated[int, Field(ge=1, le=65535)] = 4173
     postgres_port: Annotated[int, Field(ge=1, le=65535)] = 55472
     compose_project: CorpusId = "rag-access-guard-demo"
+    database_name: Annotated[
+        str, Field(pattern=r"^rag_access_guard_demo(?:_[a-z][a-z0-9_]{0,39})?$")
+    ] = "rag_access_guard_demo"
     runtime_profile: Literal["standard", "local-fast-v1"] = "standard"
     local_fast_threads: Literal[2, 4] = 2
 

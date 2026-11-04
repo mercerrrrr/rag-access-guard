@@ -24,7 +24,7 @@ it("shows_authorized_origin_and_removes_it_with_the_document", async () => {
   const wrapper = mount(DocumentList, { props: {
     documents: [{ ...document, origin }], selectedId: null, busy: false,
   } });
-  expect(wrapper.text()).toContain("Вымышленный учебный пример, не документ МЭИ.");
+  expect(wrapper.text()).toContain("Вымышленный учебный пример, не официальный документ.");
   await wrapper.setProps({ documents: [] });
   expect(wrapper.find(".source-origin").exists()).toBe(false);
   expect(wrapper.text()).not.toContain(origin.publisher);

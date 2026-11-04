@@ -9,7 +9,7 @@ it("shows_synthetic_origin_before_opening_content", () => {
     retrieved_at: null, published_on: null, source_sha256: "a".repeat(64),
     transformation_revision: "v1",
   } }], selected: null } });
-  expect(wrapper.text()).toContain("Вымышленный учебный пример, не документ МЭИ.");
+  expect(wrapper.text()).toContain("Вымышленный учебный пример, не официальный документ.");
   expect(wrapper.text()).not.toContain("Проверено по ревизии");
   wrapper.unmount();
 });

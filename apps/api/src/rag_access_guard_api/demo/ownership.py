@@ -36,7 +36,7 @@ def validate_target_locator(config: DemoConfig) -> URL:
         target.drivername != "postgresql+psycopg"
         or target.host is None
         or not is_loopback(target.host)
-        or target.database != "rag_access_guard_demo"
+        or target.database != config.runtime.database_name
         or target.username is None
         or target.username in {"postgres", "rag_guard"}
         or bool(target.query)

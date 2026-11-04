@@ -52,7 +52,7 @@ it("shows_current_read_revision_and_removes_metadata_when_cleared", async () => 
     },
   } } });
   expect(wrapper.text()).toContain("Проверено по ревизии 42");
-  expect(wrapper.text()).toContain("Вымышленный учебный пример, не документ МЭИ.");
+  expect(wrapper.text()).toContain("Вымышленный учебный пример, не официальный документ.");
   expect(wrapper.get("details").text()).toContain(source.document_version_id);
   await wrapper.setProps({ content: null });
   expect(wrapper.html()).not.toContain("PRIVATE_SOURCE");

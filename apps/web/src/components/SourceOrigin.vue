@@ -9,7 +9,7 @@ function dateLabel(value: string): string {
 <template>
   <span class="source-origin">
     <template v-if="origin">
-      <span v-if="origin.kind === 'synthetic_demo'">Вымышленный учебный пример, не документ МЭИ.</span>
+      <span v-if="origin.kind === 'synthetic_demo'">Вымышленный учебный пример, не официальный документ.</span>
       <span v-else-if="origin.kind === 'official_public'">Открытый материал</span>
       <span v-else>Загруженный документ</span>
       <span>{{ origin.publisher }}</span>
