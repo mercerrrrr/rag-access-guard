@@ -5,12 +5,15 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from rag_access_guard_api.schemas.documents import DocumentSummary
+from rag_access_guard_api.persistence import DocumentChunk
+from rag_access_guard_api.schemas.documents import DocumentSummary, DocumentVersionSummary
 from rag_access_guard_api.schemas.ingestion import IngestionManifest
-from tests.helpers.pdf_factory import text_pdf
+from rag_access_guard_api.services import ingestion
+from tests.helpers.pdf_factory import legacy_pdf_extractor, text_pdf
+from tests.support.chat import ChatHttp
 
 
 def test_pdf_migration_preserves_text_and_refuses_pdf_data_loss(
@@ -46,7 +49,7 @@ def test_pdf_migration_preserves_text_and_refuses_pdf_data_loss(
         )
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_assistant_help"
+            == "0016_pdf_parser_patch"
         )
 
 
@@ -95,3 +98,49 @@ def test_pdf_manifest_cannot_omit_parser_limits(
             FROM document_versions"""),
             {"hash": sha256(incomplete.encode()).hexdigest()},
         )
+
+
+@pytest.mark.usefixtures("self_grant")
+def test_active_legacy_pdf_and_original_survive_parser_migration(
+    admin_client: TestClient,
+    auth_database: Engine,
+    registered_document: DocumentSummary,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = Config("apps/api/alembic.ini")
+    command.downgrade(config, "0015_assistant_help")
+    raw = text_pdf(("Historical page",))
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(ingestion, "parse_pdf", legacy_pdf_extractor(raw, "Historical page"))
+        response = admin_client.post(
+            f"/api/admin/documents/{registered_document.id}/versions",
+            files={"file": ("legacy.pdf", raw, "application/pdf")},
+            headers=ChatHttp.csrf(admin_client),
+        )
+    assert response.status_code == 201
+    version = DocumentVersionSummary.model_validate_json(response.content)
+    saved_version = text("SELECT * FROM document_versions WHERE id = :version_id").bindparams(
+        version_id=version.id
+    )
+    with auth_database.connect() as connection:
+        before = connection.execute(saved_version).one()
+        chunk_id = connection.execute(
+            select(DocumentChunk.id).where(DocumentChunk.document_version_id == version.id)
+        ).scalar_one()
+
+    command.upgrade(config, "head")
+    with auth_database.connect() as connection:
+        assert connection.execute(saved_version).one() == before
+    url = f"/api/documents/{registered_document.id}/versions/{version.id}"
+    original = admin_client.get(f"{url}/original", params={"chunk_id": str(chunk_id)})
+    assert original.status_code == 200
+    assert original.content == raw
+    source = admin_client.get(f"{url}/content", params={"chunk_id": str(chunk_id)})
+    assert source.status_code == 200
+    assert source.json()["text"] == "Historical page"
+    command.downgrade(config, "0015_assistant_help")
+    with pytest.raises(DBAPIError, match="PDF downgrade requires compatible versions"):
+        command.downgrade(config, "0007_chunk_embeddings")
+    with auth_database.connect() as connection:
+        assert connection.execute(saved_version).one() == before

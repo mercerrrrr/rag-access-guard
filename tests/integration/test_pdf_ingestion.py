@@ -41,7 +41,7 @@ def test_pdf_source_hash_matches_original_bytes(
             sha256(raw).hexdigest(),
             "First\n\nSecond",
             sha256(b"First\n\nSecond").hexdigest(),
-            "pypdf-plain-v1:6.19.0",
+            "pypdf-plain-v1:6.21.4",
         )
 
 

@@ -1,6 +1,7 @@
 import pytest
 from tests.helpers.pdf_factory import text_pdf
 
+from rag_access_guard_api.adapters import pdf_worker
 from rag_access_guard_api.adapters.pdf_parser import parse_pdf
 from rag_access_guard_api.schemas.ingestion import UploadPayload
 from rag_access_guard_api.services.ingestion import prepare_upload
@@ -16,7 +17,7 @@ def test_pdf_text_pages_join_deterministically() -> None:
         )
     )
     assert prepared.parsed.text == "First\n\nSecond"
-    assert prepared.parsed.parser_revision == "pypdf-plain-v1:6.19.0"
+    assert prepared.parsed.parser_revision == "pypdf-plain-v1:6.21.4"
 
 
 @pytest.mark.parametrize(
@@ -88,3 +89,14 @@ def test_pdf_upload_boundaries(filename: str, mime: str, data: bytes, status: in
     with pytest.raises(DocumentError) as error:
         _ = parse_pdf(UploadPayload(filename=filename, media_type=mime, data=data))
     assert error.value.status == status
+
+
+def test_worker_requires_patched_extractor_before_reading_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def installed_version(distribution_name: str) -> str:
+        assert distribution_name == "pypdf"
+        return "6.19.0"
+
+    monkeypatch.setattr(pdf_worker, "version", installed_version)
+    assert pdf_worker.main() == 1

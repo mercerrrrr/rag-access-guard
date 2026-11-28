@@ -36,13 +36,15 @@ def test_origin_downgrade_refuses_existing_metadata(
         assert before[0] == ref.document_version_id
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_assistant_help"
+            == "0016_pdf_parser_patch"
         )
 
 
 def test_origin_downgrade_preserves_concurrently_committed_metadata(
     registered_document: DocumentSummary, auth_database: Engine
 ) -> None:
+    config = Config("apps/api/alembic.ini")
+    command.downgrade(config, "0013_document_origin")
     # Given a normal valid new-version/origin insert pending in its own transaction.
     version_id = uuid4()
     origin = synthetic_origin()
@@ -70,9 +72,7 @@ def test_origin_downgrade_preserves_concurrently_committed_metadata(
             writer.execute(text("SELECT pg_backend_pid()")).scalar_one()
         )
         # When the actual downgrade reaches an origin-table lock blocked by that insert.
-        downgrade = executor.submit(
-            command.downgrade, Config("apps/api/alembic.ini"), "0012_docx_ingestion"
-        )
+        downgrade = executor.submit(command.downgrade, config, "0012_docx_ingestion")
         try:
             deadline = monotonic() + 10
             with auth_database.connect() as observer:
@@ -99,7 +99,7 @@ def test_origin_downgrade_preserves_concurrently_committed_metadata(
         head = TypeAdapter(str).validate_python(
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         )
-        assert head == "0015_assistant_help", (
+        assert head == "0013_document_origin", (
             "Downgrade removed concurrently committed origin metadata"
         )
         row = (

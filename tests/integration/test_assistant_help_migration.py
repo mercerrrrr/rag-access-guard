@@ -47,5 +47,5 @@ def test_help_downgrade_refuses_history_or_audit_loss(chat_case: ChatCase, row: 
     with chat_case.database.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_assistant_help"
+            == "0016_pdf_parser_patch"
         )

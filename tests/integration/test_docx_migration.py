@@ -11,25 +11,33 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from rag_access_guard_api.schemas.documents import DocumentSummary
 from rag_access_guard_api.schemas.ingestion import IngestionManifest
+from rag_access_guard_api.services import ingestion
 from tests.helpers.docx_factory import DOCX_MIME, paragraph_table_docx
-from tests.helpers.pdf_factory import text_pdf
+from tests.helpers.pdf_factory import legacy_pdf_extractor, text_pdf
 from tests.support.chat import ChatHttp
 
 
 def test_docx_migration_preserves_old_formats_and_refuses_docx_loss(
-    admin_client: TestClient, auth_database: Engine, registered_document: DocumentSummary
+    admin_client: TestClient,
+    auth_database: Engine,
+    registered_document: DocumentSummary,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    config = Config("apps/api/alembic.ini")
+    command.downgrade(config, "0015_assistant_help")
+    pdf = text_pdf(("Old PDF",))
     for name, raw, mime in [
         ("old.md", b"# Old Markdown", "text/markdown"),
-        ("old.pdf", text_pdf(("Old PDF",)), "application/pdf"),
+        ("old.pdf", pdf, "application/pdf"),
     ]:
-        response = admin_client.post(
-            f"/api/admin/documents/{registered_document.id}/versions",
-            files={"file": (name, raw, mime)},
-            headers=ChatHttp.csrf(admin_client),
-        )
+        with monkeypatch.context() as legacy:
+            legacy.setattr(ingestion, "parse_pdf", legacy_pdf_extractor(pdf, "Old PDF"))
+            response = admin_client.post(
+                f"/api/admin/documents/{registered_document.id}/versions",
+                files={"file": (name, raw, mime)},
+                headers=ChatHttp.csrf(admin_client),
+            )
         assert response.status_code == 201
-    config = Config("apps/api/alembic.ini")
     with auth_database.connect() as connection:
         before = connection.execute(text("SELECT * FROM document_versions ORDER BY id")).all()
         trigger = TypeAdapter(str).validate_python(
@@ -47,7 +55,7 @@ def test_docx_migration_preserves_old_formats_and_refuses_docx_loss(
         )
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_assistant_help"
+            == "0016_pdf_parser_patch"
         )
         assert (
             connection.execute(
@@ -78,6 +86,8 @@ def test_docx_migration_preserves_old_formats_and_refuses_docx_loss(
 def test_downgrade_refuses_incompatible_mime_width(
     auth_database: Engine, registered_document: DocumentSummary
 ) -> None:
+    config = Config("apps/api/alembic.ini")
+    command.downgrade(config, "0012_docx_ingestion")
     with auth_database.begin() as connection:
         _ = connection.execute(text("SET LOCAL session_replication_role=replica"))
         for name in ("media_type", "parser_revision", "manifest"):
@@ -86,11 +96,11 @@ def test_downgrade_refuses_incompatible_mime_width(
             )
         _ = connection.execute(text("UPDATE document_versions SET media_type=repeat('x',65)"))
     with pytest.raises(DBAPIError, match="DOCX downgrade requires compatible versions"):
-        command.downgrade(Config("apps/api/alembic.ini"), "0011_history_closure")
+        command.downgrade(config, "0011_history_closure")
     with auth_database.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_assistant_help"
+            == "0012_docx_ingestion"
         )
         assert (
             connection.execute(

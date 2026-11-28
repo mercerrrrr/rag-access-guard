@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from io import BytesIO
 
 from pypdf import PageObject, PdfWriter
@@ -8,6 +9,24 @@ from pypdf.generic import (
     NumberObject,
     TextStringObject,
 )
+
+from rag_access_guard_api.schemas.ingestion import ParsedDocument, UploadPayload
+
+
+def legacy_pdf_extractor(raw: bytes, content: str) -> Callable[[UploadPayload], ParsedDocument]:
+    """Recreate a known historical fixture without installing the retired PDF parser."""
+
+    def extract(upload: UploadPayload) -> ParsedDocument:
+        assert upload.data == raw
+        return ParsedDocument(
+            text=content,
+            parser_revision="pypdf-plain-v1:6.19.0",
+            media_type="application/pdf",
+            page_count=1,
+            empty_page_count=0,
+        )
+
+    return extract
 
 
 def text_pdf(

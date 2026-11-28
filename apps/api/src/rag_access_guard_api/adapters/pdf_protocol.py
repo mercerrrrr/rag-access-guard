@@ -1,11 +1,11 @@
 """Versioned PDF extraction limits and the worker's closed response schema."""
 
-from importlib.metadata import version
 from typing import ClassVar, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-PDF_REVISION: Final = f"pypdf-plain-v1:{version('pypdf')}"
+PYPDF_VERSION: Final = "6.21.4"
+PDF_REVISION: Final = f"pypdf-plain-v1:{PYPDF_VERSION}"
 MAX_PAGES: Final = 200
 MAX_EXTRACTED_BYTES: Final = 8 * 1024 * 1024
 MAX_RESPONSE_BYTES: Final = 16 * 1024 * 1024 + 65536

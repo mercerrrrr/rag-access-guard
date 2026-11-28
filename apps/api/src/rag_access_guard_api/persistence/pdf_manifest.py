@@ -20,6 +20,7 @@ PDF_MANIFEST: Final = (
 PDF_MEDIA: Final = "media_type IN ('text/plain', 'text/markdown', 'application/pdf')"
 PDF_PARSER: Final = """(media_type IN ('text/plain','text/markdown')
     AND parser_revision='utf8-text-v1')
-    OR (media_type='application/pdf' AND parser_revision='pypdf-plain-v1:6.19.0'
+    OR (media_type='application/pdf'
+        AND parser_revision IN ('pypdf-plain-v1:6.19.0','pypdf-plain-v1:6.21.4')
         AND octet_length(extracted_text)<=8388608
         AND substring(original_bytes from 1 for 5)=decode('255044462d','hex'))"""

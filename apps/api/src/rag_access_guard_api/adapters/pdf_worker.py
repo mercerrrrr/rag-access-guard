@@ -2,6 +2,7 @@
 
 import logging
 import sys
+from importlib.metadata import version
 from io import BytesIO
 
 from pypdf import PdfReader
@@ -11,6 +12,7 @@ from rag_access_guard_api.adapters.pdf_protocol import (
     MAX_PAGES,
     MAX_RESPONSE_BYTES,
     PDF_REVISION,
+    PYPDF_VERSION,
     PdfResult,
 )
 from rag_access_guard_api.services.text_documents import MAX_TEXT_BYTES
@@ -18,6 +20,8 @@ from rag_access_guard_api.services.text_documents import MAX_TEXT_BYTES
 
 def main() -> int:  # noqa: PLR0911
     """Exit 2 for invalid input, 3 for absent text; never execute PDF actions."""
+    if version("pypdf") != PYPDF_VERSION:
+        return 1
     logging.disable(logging.CRITICAL)
     try:
         data = sys.stdin.buffer.read(MAX_TEXT_BYTES + 1)
