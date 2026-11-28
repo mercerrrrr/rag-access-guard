@@ -1,24 +1,19 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import type { TurnView } from "@/api/types";
 import UnavailableAnswer from "@/components/UnavailableAnswer.vue";
 import AnswerBody from "@/components/AnswerBody.vue";
-const props = defineProps<{ readonly turn: TurnView;
+defineProps<{ readonly turn: TurnView;
   readonly selected?: boolean }>();
 defineEmits<{ select: [] }>();
-const answer = computed(() => {
-  const turn = props.turn;
-  switch (turn.state) {
-    case "available": return turn.answer;
-    case "neutral": return turn.message;
-    case "pending": return "Ответ ещё готовится. Обновите диалог позже.";
-    case "unavailable": return null;
-    default: {
-      const unreachable: never = turn;
-      return unreachable;
-    }
+const demoPrefix = "Учебный пример; вымышленный материал, не официальный документ.\n\n";
+
+function visibleAnswer(turn: Extract<TurnView, { state: "available" }>): string {
+  if (turn.answer.startsWith(demoPrefix) && turn.sources.every(source => source.origin?.kind === "synthetic_demo")) {
+    return turn.answer.slice(demoPrefix.length);
   }
-});
+  return turn.answer;
+}
+
 </script>
 
 <template>
@@ -31,16 +26,16 @@ const answer = computed(() => {
       <UnavailableAnswer v-if="turn.state === 'unavailable'" />
       <AnswerBody
         v-else-if="turn.state === 'available'"
-        :text="turn.answer"
+        :text="visibleAnswer(turn)"
       />
       <slot
         v-else-if="turn.state === 'pending'"
         name="pending"
       >
-        <p>{{ answer }}</p>
+        <p>Ответ ещё готовится. Обновите диалог позже.</p>
       </slot>
-      <p v-else>
-        {{ answer }}
+      <p v-else-if="turn.state === 'neutral'">
+        {{ turn.message }}
       </p>
     </section>
     <button

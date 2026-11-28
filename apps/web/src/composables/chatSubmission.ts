@@ -1,4 +1,4 @@
-import { readonly, ref } from "vue";
+import { computed, readonly, ref } from "vue";
 import { ApiError, errorMessage } from "@/api/errors";
 import { protectedResult } from "@/api/protectedResult";
 import type { ChatApi, MessageRequest, ThreadDetail } from "@/api/types";
@@ -15,9 +15,12 @@ type ChatAccess = {
   readonly clearSources: () => void;
   readonly missing: () => void;
   readonly refresh: (id: string) => Promise<boolean | undefined>;
-  readonly selectTurn: (id: string) => void;
+  readonly selectLatest: () => void;
   readonly listThreads: () => Promise<void>;
 };
+
+// The tab can remount after a session check. Keep only identifiers until the server reauthorizes history.
+const activeRequest = new WeakMap<SessionState, { owner: string; threadId: string; requestId: string }>();
 
 export function createChatSubmission(api: ChatApi, session: SessionState, view: ChatAccess) {
   const sending = ref(false);
@@ -26,23 +29,56 @@ export function createChatSubmission(api: ChatApi, session: SessionState, view: 
   const completedSubmission = ref<Completion | null>(null);
   let epoch = 0;
   let controller = new AbortController();
+  const restoredId = ref<string | null>(null);
+  const restoring = computed(() => restoredId.value !== null
+    && !["unavailable", "stopped", "expired"].includes(progress.phase.value));
   let postLost = false;
   let recovering = false;
-  const progress = createRequestProgress(api, session, recover, view.missing, () => { stopWaiting("expired"); });
+  const progress = createRequestProgress(api, session, recover, view.missing, () => {
+    if (restoredId.value) {
+      forget(restoredId.value);
+      view.setMessage("Ожидание завершено. Обновите диалог, чтобы проверить сохранённый ответ.");
+    }
+    stopWaiting("expired");
+  });
+
+  function forget(requestId: string) {
+    if (activeRequest.get(session)?.requestId === requestId) activeRequest.delete(session);
+  }
+  function resume(thread: ThreadDetail) {
+    const latest = thread.turns.at(-1);
+    const known = activeRequest.get(session);
+    let requestId = latest?.state === "pending" ? latest.request_id : undefined;
+    if (known && known.owner === session.user.value?.id && known.threadId === thread.id) {
+      const saved = thread.turns.find(turn => turn.request_id === known.requestId);
+      if (!saved) requestId ??= known.requestId;
+      else if (saved.state !== "pending") forget(known.requestId);
+    }
+    if (!requestId || retryRequest.value !== null) return;
+    view.clearSources();
+    restoredId.value = requestId;
+    progress.start(thread.id, requestId, { recovering: true });
+  }
 
   function reset(clearRetry = false) {
     epoch += 1; controller.abort(); controller = new AbortController();
     progress.clear(); sending.value = false; pendingSubmission.value = null;
-    completedSubmission.value = null; postLost = false; recovering = false;
+    completedSubmission.value = null; restoredId.value = null; postLost = false; recovering = false;
     if (clearRetry) retryRequest.value = null;
   }
   function complete(saved: Submission) {
+    forget(saved.body.request_id);
     pendingSubmission.value = null; retryRequest.value = null; progress.clear();
     completedSubmission.value = { threadId: saved.threadId, userInput: saved.body.user_input };
     void view.listThreads();
     return completedSubmission.value;
   }
   async function recover() {
+    const id = view.getId();
+    if (restoredId.value && id) {
+      await view.refresh(id);
+      return;
+    }
     const saved = retryRequest.value;
     if (!postLost || recovering || saved === null || progress.status.value?.state !== "terminal") return;
     recovering = true;
@@ -56,7 +92,7 @@ export function createChatSubmission(api: ChatApi, session: SessionState, view: 
         view.setThread(result.value);
         const turn = result.value.turns.find(turn => turn.request_id === saved.body.request_id);
         if (turn && turn.state !== "pending") {
-          complete(saved); view.selectTurn(turn.id); view.setMessage("");
+          complete(saved); view.selectLatest(); view.setMessage("");
         }
       } else if (result.error.status === 404) view.missing();
       else view.setMessage("Не удалось загрузить диалог. Повторите обновление.");
@@ -64,7 +100,10 @@ export function createChatSubmission(api: ChatApi, session: SessionState, view: 
   }
   async function transmit(threadId: string, body: MessageRequest) {
     const current = epoch;
+    restoredId.value = null;
     const saved = { threadId, body };
+    const owner = session.user.value?.id;
+    if (owner) activeRequest.set(session, { owner, threadId, requestId: body.request_id });
     sending.value = true; postLost = false; recovering = false;
     view.setMessage(""); view.clearSources();
     retryRequest.value = saved;
@@ -85,7 +124,7 @@ export function createChatSubmission(api: ChatApi, session: SessionState, view: 
           view.setThread({ ...thread, revision: response.thread_revision,
             turns: [...thread.turns.filter(turn => turn.request_id !== body.request_id), response.turn] });
         }
-        const completion = complete(saved); view.selectTurn(response.turn.id);
+        const completion = complete(saved); view.selectLatest();
         return completion;
       }
       if (result.error.status === 409) {
@@ -95,7 +134,7 @@ export function createChatSubmission(api: ChatApi, session: SessionState, view: 
         }
       } else if (result.error.status === 422 || result.error.code === "inference_busy"
         || result.error.code === "inference_unavailable") {
-        pendingSubmission.value = null; retryRequest.value = null; progress.clear();
+        forget(body.request_id); pendingSubmission.value = null; retryRequest.value = null; progress.clear();
         view.setMessage(result.error.status === 422 && result.error.code !== "query_too_long"
           ? "Вопрос не принят. Проверьте текст и отправьте его снова." : errorMessage(result.error));
       } else if (result.error.status === 404) view.missing();
@@ -114,7 +153,7 @@ export function createChatSubmission(api: ChatApi, session: SessionState, view: 
   }
   function cancel() { stopWaiting("stopped"); }
   function discardRetry() { retryRequest.value = null; }
-  return { sending: readonly(sending), retryRequest: readonly(retryRequest),
+  return { sending: computed(() => sending.value || restoring.value), restoredId: readonly(restoredId), resume, retryRequest: readonly(retryRequest),
     pendingSubmission: readonly(pendingSubmission), completedSubmission: readonly(completedSubmission),
     progress, reset, transmit, cancel, discardRetry };
 }

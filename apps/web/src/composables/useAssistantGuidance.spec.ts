@@ -3,7 +3,7 @@ import { ApiError } from "@/api/errors";
 import type { SuggestionList } from "@/api/demo";
 import { createAssistantGuidance } from "@/composables/useAssistantGuidance";
 import { createSessionState } from "@/composables/useSession";
-import { guidanceApi, suggestions, profile, system } from "@/test/demo";
+import { guidanceApi, suggestions, system } from "@/test/demo";
 import { deferred, sessionApi, student } from "@/test/session";
 
 async function setup() {
@@ -26,14 +26,14 @@ it("refresh_clears_previous_bundle_before_waiting_and_latest_request_wins", asyn
   } }), session);
   await guidance.refresh();
   const pending = guidance.refresh();
-  expect(guidance.items.value).toEqual([]); expect(guidance.profile.value).toBeNull();
+  expect(guidance.items.value).toEqual([]);
   expect(guidance.system.value).toBeNull(); expect(guidance.loading.value).toBe(true);
   await guidance.refresh();
   expect(firstSignal?.aborted).toBe(true);
   old.resolve({ items: [{ id: "stale", question: "STALE" }], policy_revision: 1 });
   await pending;
   expect(guidance.items.value).toEqual(suggestions.items);
-  expect(guidance.profile.value).toEqual(profile); expect(guidance.system.value).toEqual(system);
+  expect(guidance.system.value).toEqual(system);
   guidance.dispose();
 });
 
@@ -50,7 +50,7 @@ it.each(["clear", "logout", "another_login", "dispose"] as const)("late_result_c
   }
   pending.resolve(suggestions); await loading;
   expect(signal?.aborted).toBe(true); expect(guidance.items.value).toEqual([]);
-  expect(guidance.profile.value).toBeNull(); expect(guidance.system.value).toBeNull();
+  expect(guidance.system.value).toBeNull();
   expect(guidance.message.value).toBe(""); expect(guidance.loading.value).toBe(false);
   guidance.dispose();
 });
@@ -60,7 +60,7 @@ it.each([0, 404, 503])("endpoint_failure_%s_is_local_and_does_not_reuse_previous
   const guidance = createAssistantGuidance(guidanceApi({ suggestions: () => fail
     ? Promise.reject(new ApiError(status)) : Promise.resolve(suggestions) }), session);
   await guidance.refresh(); fail = true; await guidance.refresh();
-  expect(guidance.items.value).toEqual([]); expect(guidance.profile.value).toBeNull();
+  expect(guidance.items.value).toEqual([]);
   expect(guidance.system.value).toBeNull(); expect(guidance.message.value).not.toBe("");
   expect(session.status.value).toBe("authenticated"); expect(session.user.value).toEqual(student);
   fail = false; await guidance.refresh(); expect(guidance.items.value).toEqual(suggestions.items);

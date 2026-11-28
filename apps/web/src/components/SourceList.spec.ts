@@ -3,13 +3,14 @@ import { expect, it } from "vitest";
 import SourceList from "@/components/SourceList.vue";
 import { source } from "@/test/chat";
 
-it("shows_synthetic_origin_before_opening_content", () => {
+it("lists_reauthorized_source_titles_without_repeating_publication_metadata", () => {
   const wrapper = mount(SourceList, { props: { sources: [{ ...source, origin: {
     kind: "synthetic_demo", publisher: "Учебный корпус", source_url: null,
     retrieved_at: null, published_on: null, source_sha256: "a".repeat(64),
     transformation_revision: "v1",
   } }], selected: null } });
-  expect(wrapper.text()).toContain("Вымышленный учебный пример, не официальный документ.");
+  expect(wrapper.get("button").text()).toContain(source.title);
+  expect(wrapper.text()).not.toContain("Учебный корпус");
   expect(wrapper.text()).not.toContain("Проверено по ревизии");
   wrapper.unmount();
 });

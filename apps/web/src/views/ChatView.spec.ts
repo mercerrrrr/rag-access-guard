@@ -70,6 +70,7 @@ it("unavailable_turn_keeps_only_user_question", async () => {
   const wrapper = mount(ChatView, { global: { plugins: [router], provide: { [sessionKey]: session } } });
   await flushPromises();
   expect(wrapper.text()).toContain("Защищённый ответ");
+  expect(wrapper.get(".source-list").text()).toContain("Регламент");
   Object.defineProperty(wrapper.get(".chat-sources").element, "scrollIntoView", { value: () => undefined });
   await wrapper.findAll("button").find(button => button.text().startsWith("Источники ответа ("))?.trigger("click");
   await flushPromises();

@@ -162,3 +162,47 @@ it("expired releases an unresolved POST wait and isolates its late result from e
   expect(state.thread.value?.turns).toHaveLength(1); expect(state.thread.value?.revision).toBe(1);
   expect(state.thread.value?.turns[0]?.answer).toBe(reply.turn.answer); state.dispose();
 });
+
+it("resumes a saved pending question on fresh load and hides all sources if access changed", async () => {
+  vi.useFakeTimers();
+  let terminal = false;
+  const pending = { id: crypto.randomUUID(), request_id: crypto.randomUUID(), user_input: "Новый вопрос" };
+  const prior = reply.turn;
+  const { state } = await setup({
+    detail: () => Promise.resolve({ ...thread, turns: [prior, terminal
+      ? { ...pending, state: "unavailable", answer: null, sources: [], message: "Ответ недоступен: права на один из источников изменились." }
+      : { ...pending, state: "pending", answer: null, sources: [], message: null }] }),
+    status: (_id, request_id) => Promise.resolve({ request_id, state: "terminal", stage: null, elapsed_seconds: null }),
+  });
+  expect(state.restoredId.value).toBe(pending.request_id);
+  expect(state.sources.value).toEqual([]);
+  terminal = true;
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(state.thread.value?.turns.at(-1)?.state).toBe("unavailable");
+  expect(state.selectedTurn.value).toBeNull();
+  expect(state.sending.value).toBe(false);
+  state.dispose();
+});
+
+it("bounds recovery when returning before the server reserved a question", async () => {
+  vi.useFakeTimers();
+  const post = deferred<MessageResponse>();
+  const send = vi.fn(() => post.promise);
+  const api = chatApi({ send });
+  const session = createSessionState(sessionApi()); await session.refresh();
+  const first = createChatState(api, session); await first.loadThread(thread.id);
+  const request = first.sendQuestion("Вопрос до подтверждения сервером");
+  first.dispose();
+  const next = createChatState(api, session); await next.loadThread(thread.id);
+  expect(next.sending.value).toBe(true);
+  expect(next.pendingSubmission.value).toBeNull();
+  expect(next.retryRequest.value).toBeNull();
+  await vi.advanceTimersByTimeAsync(12000);
+  expect(next.sending.value).toBe(false);
+  expect(next.message.value).toContain("Обновите диалог");
+  expect(vi.getTimerCount()).toBe(0);
+  post.resolve(reply); await request;
+  expect(next.thread.value?.turns).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(1);
+  next.dispose();
+});

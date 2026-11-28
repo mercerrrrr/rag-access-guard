@@ -23,7 +23,7 @@ export function createRequestProgress(api: ChatApi, session: SessionState,
     if (next !== undefined) phase.value = next;
   }
   function clear() { stop(); status.value = null; elapsed.value = 0; phase.value = "sending"; }
-  function start(threadId: string, requestId: string) {
+  function start(threadId: string, requestId: string, options?: { recovering: boolean }) {
     clear(); controller = new AbortController();
     const current = epoch;
     function tick() {
@@ -44,7 +44,12 @@ export function createRequestProgress(api: ChatApi, session: SessionState,
         status.value = result.value;
         switch (result.value.state) {
           case "running": phase.value = result.value.stage; break;
-          case "absent": phase.value = "sending"; break;
+          case "absent":
+            if (options?.recovering && elapsed.value >= 10) {
+              stop("expired"); onExpired?.(); return;
+            }
+            phase.value = options?.recovering ? "recovery" : "sending";
+            break;
           case "expired": stop("expired"); onExpired?.(); return;
           case "terminal": stop("terminal"); await onTerminal(); return;
         }

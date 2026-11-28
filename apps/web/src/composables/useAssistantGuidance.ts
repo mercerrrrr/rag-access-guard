@@ -1,12 +1,11 @@
 import { readonly, ref } from "vue";
 import { ApiError } from "@/api/errors";
 import { protectedResult } from "@/api/protectedResult";
-import type { AssistantGuidanceApi, DemoProfile, Suggestion, SystemStatus } from "@/api/demo";
+import type { AssistantGuidanceApi, Suggestion, SystemStatus } from "@/api/demo";
 import type { SessionState } from "@/composables/useSession";
 
 export function createAssistantGuidance(api: AssistantGuidanceApi, session: SessionState) {
   const items = ref<readonly Suggestion[]>([]);
-  const profile = ref<DemoProfile | null>(null);
   const system = ref<SystemStatus | null>(null);
   const loading = ref(false);
   const message = ref("");
@@ -18,7 +17,7 @@ export function createAssistantGuidance(api: AssistantGuidanceApi, session: Sess
     epoch += 1;
     controller.abort();
     controller = new AbortController();
-    items.value = []; profile.value = null; system.value = null;
+    items.value = []; system.value = null;
     loading.value = false; message.value = "";
   }
   const unsubscribe = session.onClear(clear);
@@ -37,15 +36,14 @@ export function createAssistantGuidance(api: AssistantGuidanceApi, session: Sess
     try {
       const result = await session.runProtected(signal => protectedResult(async () => {
         const combined = AbortSignal.any([signal, controller.signal]);
-        const [nextItems, nextProfile, nextSystem] = await Promise.all([
-          api.suggestions(combined), api.profile(combined), api.status(combined),
+        const [nextItems, nextSystem] = await Promise.all([
+          api.suggestions(combined), api.status(combined),
         ]);
-        return { nextItems, nextProfile, nextSystem };
+        return { nextItems, nextSystem };
       }));
       if (!isCurrent(current, sessionEpoch)) return;
       if (result.ok) {
         items.value = result.value.nextItems.items;
-        profile.value = result.value.nextProfile;
         system.value = result.value.nextSystem;
       } else {
         controller.abort();
@@ -65,6 +63,6 @@ export function createAssistantGuidance(api: AssistantGuidanceApi, session: Sess
     clear();
     unsubscribe();
   }
-  return { items: readonly(items), profile: readonly(profile), system: readonly(system),
+  return { items: readonly(items), system: readonly(system),
     loading: readonly(loading), message: readonly(message), refresh, clear, dispose };
 }

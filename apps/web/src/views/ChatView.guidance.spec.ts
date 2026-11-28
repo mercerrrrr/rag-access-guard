@@ -11,8 +11,6 @@ import { deferred, sessionApi } from "@/test/session";
 import ChatView from "@/views/ChatView.vue";
 
 const examples = { items: [{ id: "first", question: "<img src=x onerror=alert(1)> Какие правила?" }], policy_revision: 2 };
-const profile = { enabled: false, title: "Помощник по базе знаний", subtitle: null,
-  notice: "Исследовательский прототип", logo_url: null };
 const status = { mode: "local", model: { name: "audited", state: "ready" }, search: { state: "ready" } };
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -23,7 +21,7 @@ async function setup() {
   const send = vi.spyOn(chatApi, "send");
   vi.stubGlobal("fetch", (request: Request) => {
     const path = new URL(request.url).pathname;
-    return Promise.resolve(Response.json(path.endsWith("suggestions") ? examples : path.endsWith("profile") ? profile : status));
+    return Promise.resolve(Response.json(path.endsWith("suggestions") ? examples : status));
   });
   const session = createSessionState(sessionApi());
   await session.refresh();
@@ -42,7 +40,7 @@ async function setup() {
 it("choosing_a_verified_question_only_fills_and_focuses_the_composer", async () => {
   const { wrapper, create, send } = await setup();
   try {
-    expect(wrapper.text()).toContain("Локальная модель готова");
+    expect(wrapper.text()).not.toContain("Локальная модель готова");
     const choice = wrapper.findAll("button").find(button => button.text() === examples.items[0]?.question);
     expect(choice).toBeDefined();
     await choice?.trigger("click");
@@ -60,7 +58,7 @@ it("focus_clears_old_suggestions_before_the_fresh_response_and_does_not_revive_a
   const pending = deferred<undefined>();
   vi.stubGlobal("fetch", (request: Request) => pending.promise.then(() => {
     const path = new URL(request.url).pathname;
-    return Response.json(path.endsWith("suggestions") ? examples : path.endsWith("profile") ? profile : status);
+    return Response.json(path.endsWith("suggestions") ? examples : status);
   }));
   try {
     expect(wrapper.text()).toContain(examples.items[0]?.question);

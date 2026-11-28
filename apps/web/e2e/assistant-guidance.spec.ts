@@ -15,6 +15,17 @@ test("guidance_is_authorized_and_choice_only_fills_the_draft", async ({ actors }
   const modelState = disabled ? "Модель недоступна" : "Тестовый режим: ответы модели отключены";
   await expect(page.getByText(modelState, { exact: true })).toBeVisible();
   const input = page.getByLabel("Вопрос по документам", { exact: true });
+  const aboutButton = page.getByRole("button", { name: "О системе", exact: true });
+  await expect(page.getByText("Исследовательский прототип", { exact: true })).toHaveCount(0);
+  await aboutButton.click();
+  const about = page.getByRole("dialog", { name: "О системе" });
+  await expect(about).toBeVisible();
+  await expect(about).toContainText("вымышленной компании");
+  await expect(about.getByRole("status")).toContainText(disabled ? "Отключена" : "Тестовый режим");
+  await expect(about.getByRole("status")).toContainText("Проверено в");
+  await page.keyboard.press("Escape");
+  await expect(about).toBeHidden();
+  await expect(aboutButton).toBeFocused();
   for (const [width, height] of [[1600, 900], [1280, 900], [768, 900], [375, 900], [800, 450]] as const) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });

@@ -189,6 +189,8 @@ it("replay_of_an_earlier_turn_preserves_canonical_history_order", async () => {
   await state.loadThread(thread.id);
   await state.retry();
   expect(state.thread.value?.turns.map(turn => turn.user_input)).toEqual(["Вопрос А", "Вопрос Б"]);
+  expect(state.selectedTurn.value).toBe(laterTurn.id);
+  state.dispose();
 });
 
 it("query_too_long_displays_closed_message_without_reserving_local_retry", async () => {

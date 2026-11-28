@@ -36,20 +36,18 @@ defineEmits<{ close: [] }>();
           Закрыть
         </button>
       </div>
-      <p class="chat-hint">
-        ✓ Разрешён при открытии
-      </p>
-      <p class="chat-hint">
-        Проверено по ревизии {{ content.policy_revision }}
-      </p>
-      <SourceOrigin :origin="content.origin" />
-      <details class="source-inspector__details">
-        <summary>Сведения об источнике</summary>
-        <p>Версия: {{ content.document_version_id }}</p>
-      </details>
       <p class="source-inspector__text">
         {{ content.text }}
       </p>
+      <details
+        :key="content.chunk_id"
+        class="source-inspector__details"
+      >
+        <summary>Сведения об источнике</summary>
+        <p>Проверено по ревизии {{ content.policy_revision }}</p>
+        <p>Версия: {{ content.document_version_id }}</p>
+        <SourceOrigin :origin="content.origin" />
+      </details>
     </section>
   </div>
 </template>

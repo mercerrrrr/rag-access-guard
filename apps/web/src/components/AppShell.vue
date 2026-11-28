@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
+import AboutSystemDialog from "@/components/AboutSystemDialog.vue";
 import NavigationIcon from "@/components/NavigationIcon.vue";
 import { useSession } from "@/composables/sessionContext";
 
 const route = useRoute();
 const session = useSession();
+const aboutOpen = ref(false);
 
 const navigationItems = [
   { label: "Чат", to: "/chat", icon: "chat" },
@@ -57,10 +59,6 @@ const contextMessage = computed(() => route.meta.contextMessage);
           <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
-
-      <p class="sidebar__caption">
-        Исследовательский прототип
-      </p>
     </aside>
 
     <header class="utility-header">
@@ -70,6 +68,14 @@ const contextMessage = computed(() => route.meta.contextMessage);
         class="session-identity"
       >
         <span class="session-identity__name">{{ session.user.value.display_name }}</span>
+        <button
+          type="button"
+          class="session-button utility-header__about"
+          aria-haspopup="dialog"
+          @click="aboutOpen = true"
+        >
+          О системе
+        </button>
         <button
           type="button"
           class="session-button"
@@ -84,6 +90,11 @@ const contextMessage = computed(() => route.meta.contextMessage);
         class="utility-header__meta"
       >RAG Access Guard</span>
     </header>
+
+    <AboutSystemDialog
+      v-if="aboutOpen && session.user.value && !session.protectedBlocked.value"
+      @close="aboutOpen = false"
+    />
 
     <main
       id="main-content"

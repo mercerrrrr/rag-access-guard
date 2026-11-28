@@ -1,9 +1,25 @@
 import { mount } from "@vue/test-utils";
 import { expect, it } from "vitest";
 import ChatTurn from "@/components/ChatTurn.vue";
-import { reply } from "@/test/chat";
+import { reply, source } from "@/test/chat";
 import type { TurnView } from "@/api/types";
 import { HELP_MESSAGE } from "@/api/types";
+
+const notice = "Учебный пример; вымышленный материал, не официальный документ.";
+const demoOrigin = { kind: "synthetic_demo" as const, publisher: "Демонстрационный корпус", source_url: null,
+  retrieved_at: null, published_on: null, source_sha256: "a".repeat(64), transformation_revision: "v1" };
+
+it("omits_only_the_leading_demo_label_in_an_entirely_attributed_demo_answer", async () => {
+  const quoted = `Текст документа.\n\n${notice}`;
+  const answer = `${notice}\n\n${quoted}`;
+  const synthetic = { ...source, origin: demoOrigin };
+  const turn = { ...reply.turn, state: "available" as const, message: null, user_input: notice, answer, sources: [synthetic] };
+  const wrapper = mount(ChatTurn, { props: { turn } });
+  expect(wrapper.get('[aria-label="Вопрос"] p').text()).toBe(notice);
+  expect(wrapper.findAll(".answer-body p").map(p => p.text())).toEqual(["Текст документа.", notice]);
+  await wrapper.setProps({ turn: { ...turn, sources: [synthetic, { ...synthetic, origin: null }] } });
+  expect(wrapper.findAll(".answer-body p").map(p => p.text())).toEqual([notice, "Текст документа.", notice]);
+});
 
 it("llm_url_is_plain_text", () => {
   const wrapper = mount(ChatTurn, { props: {

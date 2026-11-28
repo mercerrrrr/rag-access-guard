@@ -103,11 +103,9 @@
   outline-offset: calc(var(--size-focus-ring) * -1);
 }
 
-.sidebar__caption {
-  margin: auto var(--space-4) var(--space-4);
+.utility-header__about {
+  border-color: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
 }
 
 .utility-header {

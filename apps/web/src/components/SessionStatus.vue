@@ -10,7 +10,7 @@ const session = useSession();
     aria-labelledby="session-title"
   >
     <p class="session-panel__brand">
-      Корпоративный поиск
+      Помощник по базе знаний
     </p>
     <h1 id="session-title">
       {{ session.status.value === "loading" ? "Проверка сессии" : "Сессия недоступна" }}

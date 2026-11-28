@@ -5,6 +5,7 @@ import {
   type RouterHistory,
 } from "vue-router";
 
+import { isCreatedThread } from "@/composables/createdThreadRoute";
 import { sessionApi } from "@/api/session";
 import { createSessionState, type SessionState } from "@/composables/useSession";
 import { safeReturnPath } from "@/routePaths";
@@ -72,9 +73,12 @@ export const createAppRouter = (
     history,
     routes,
   });
-  router.beforeEach(async (to) => {
+  router.beforeEach(async (to, from) => {
     if (import.meta.env.DEV && to.name === "design-system") return;
-    if (session.status.value === "loading" || to.name !== "login") await session.refresh();
+    // Naming the empty thread just created by this session must keep its first submission mounted.
+    const ownsNewRoute = from.name === "chat" && to.name === "chat-thread"
+      && isCreatedThread(session, to.params["threadId"]);
+    if (!ownsNewRoute && (session.status.value === "loading" || to.name !== "login")) await session.refresh();
     if (to.name === "login") {
       if (session.status.value === "authenticated") return safeReturnPath(to.query["returnTo"]);
       return;
@@ -85,7 +89,7 @@ export const createAppRouter = (
     if (to.meta.adminOnly && !session.user.value?.is_admin) return "/chat";
   });
   router.afterEach((to) => {
-    document.title = `${to.name === "login" ? "Вход" : "Корпоративный поиск"} — RAG Access Guard`;
+    document.title = to.name === "login" ? "Вход — Помощник по базе знаний" : "Помощник по базе знаний";
   });
   return router;
 };

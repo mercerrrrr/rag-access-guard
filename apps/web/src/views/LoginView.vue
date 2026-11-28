@@ -29,7 +29,7 @@ async function submit() {
     aria-labelledby="login-title"
   >
     <p class="session-panel__brand">
-      Корпоративный поиск
+      Помощник по базе знаний
     </p>
     <h1 id="login-title">
       Вход
@@ -84,8 +84,5 @@ async function submit() {
         {{ session.busy.value ? "Вход…" : "Войти" }}
       </button>
     </form>
-    <p class="session-panel__footer">
-      RAG Access Guard · Исследовательский прототип
-    </p>
   </section>
 </template>

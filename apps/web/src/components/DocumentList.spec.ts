@@ -17,14 +17,15 @@ it("empty_registry_is_explicit", () => {
   expect(wrapper.find("button").exists()).toBe(false);
 });
 
-it("shows_authorized_origin_and_removes_it_with_the_document", async () => {
+it("keeps_publication_details_out_of_the_document_picker", async () => {
   const origin = { kind: "synthetic_demo" as const, publisher: "Учебный демонстрационный корпус",
     source_url: null, retrieved_at: null, published_on: null, source_sha256: "a".repeat(64),
     transformation_revision: "v1" };
   const wrapper = mount(DocumentList, { props: {
     documents: [{ ...document, origin }], selectedId: null, busy: false,
   } });
-  expect(wrapper.text()).toContain("Вымышленный учебный пример, не официальный документ.");
+  expect(wrapper.get("button").text()).toContain(document.title);
+  expect(wrapper.text()).not.toContain(origin.publisher);
   await wrapper.setProps({ documents: [] });
   expect(wrapper.find(".source-origin").exists()).toBe(false);
   expect(wrapper.text()).not.toContain(origin.publisher);

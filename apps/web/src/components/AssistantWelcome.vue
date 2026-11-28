@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { DemoProfile, Suggestion, SystemStatus } from "@/api/demo";
+import type { Suggestion, SystemStatus } from "@/api/demo";
 
-const props = defineProps<{ readonly items: readonly Suggestion[]; readonly profile: DemoProfile | null;
+const props = defineProps<{ readonly items: readonly Suggestion[];
   readonly system: SystemStatus | null; readonly loading: boolean; readonly message: string;
   readonly disabled?: boolean }>();
 defineEmits<{ choose: [question: string] }>();
 const modelMessages = {
-  ready: "Локальная модель готова", test: "Тестовый режим: ответы модели отключены",
+  ready: "", test: "Тестовый режим: ответы модели отключены",
   disabled: "Модель недоступна", unavailable: "Модель недоступна",
 } as const satisfies Record<SystemStatus["model"]["state"], string>;
 const modelMessage = computed(() => {
@@ -29,17 +29,24 @@ const modelMessage = computed(() => {
     aria-labelledby="assistant-purpose"
   >
     <h2 id="assistant-purpose">
-      {{ profile?.title ?? 'Помощник по базе знаний' }}
+      Задайте вопрос по доступным документам
     </h2>
-    <p>
-      Задайте вопрос по доступным документам или выберите пример. Специальные команды не нужны.
-      Источники ответа можно открыть в разделе «Источники ответа».
+    <p v-if="items.length">
+      Напишите свой вопрос или выберите пример. При необходимости отредактируйте текст и нажмите «Отправить».
     </p>
-    <p>{{ profile?.notice ?? 'Исследовательский прототип' }}</p>
-    <p role="status">
+    <p v-else>
+      Введите вопрос и нажмите «Отправить».
+    </p>
+    <p
+      v-if="modelMessage"
+      role="status"
+    >
       {{ modelMessage }}
     </p>
-    <p v-if="system?.search.state === 'unavailable'">
+    <p
+      v-if="system?.search.state === 'unavailable'"
+      role="status"
+    >
       Поиск по документам недоступен.
     </p>
     <p

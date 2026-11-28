@@ -26,14 +26,8 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.session-panel__hint,
-.session-panel__footer {
+.session-panel__hint {
   color: var(--color-text-secondary);
-}
-
-.session-panel__footer {
-  margin-block-start: var(--space-8);
-  font-size: var(--font-size-label);
 }
 
 .session-form,
@@ -90,6 +84,6 @@
   border-color: var(--color-border);
 }
 .session-error { margin: 0; color: var(--color-danger); }
-.session-identity { display: flex; align-items: center; gap: var(--space-3); min-inline-size: 0; }
+.session-identity { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-inline-size: 0; }
 .session-identity__name { overflow-wrap: anywhere; font-size: var(--font-size-label); }
 .session-feedback { display: grid; gap: var(--space-3); padding: var(--space-5); justify-items: start; }

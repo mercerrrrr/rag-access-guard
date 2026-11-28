@@ -121,6 +121,9 @@ test("committed_safe_answer_renders_semantics_and_current_source_then_disappears
     expect(content.policy_revision).toBeGreaterThan(answer.thread_revision);
     expect(content.origin).toBeNull();
     const inspector = page.getByRole("region", { name: "Содержимое источника", exact: true });
+    await expect(inspector.getByText(content.text, { exact: true })).toBeVisible();
+    await expect(inspector.getByText("Происхождение публикации не указано", { exact: true })).toBeHidden();
+    await inspector.getByText("Сведения об источнике", { exact: true }).click();
     await expect(inspector.getByText(`Проверено по ревизии ${String(content.policy_revision)}`, { exact: true })).toBeVisible();
     await expect(inspector.getByText("Происхождение публикации не указано", { exact: true })).toBeVisible();
     await expect(inspector.getByText(content.text, { exact: true })).toBeVisible();
@@ -139,9 +142,12 @@ test("committed_safe_answer_renders_semantics_and_current_source_then_disappears
     await registry.goto("/documents");
     const entry = registry.getByRole("region", { name: "Реестр документов", exact: true })
       .getByRole("listitem").filter({ hasText: scenario.title });
-    await expect(entry.getByText("Происхождение публикации не указано", { exact: true })).toBeVisible();
+    await expect(entry.getByText("Происхождение публикации не указано", { exact: true })).toHaveCount(0);
     await entry.getByRole("button").click();
+    await registry.getByText("Сведения о документе", { exact: true }).click();
+    await expect(registry.locator(".document-detail > details").getByText("Происхождение публикации не указано", { exact: true })).toBeVisible();
     const versions = registry.getByRole("region", { name: "Версии документа", exact: true });
+    await versions.getByText("Сведения о версии", { exact: true }).click();
     await expect(versions.getByText(source.document_version_id, { exact: true })).toBeVisible();
     await expect(versions.getByText("Происхождение публикации не указано", { exact: true })).toBeVisible();
     for (const width of [1600, 375]) {

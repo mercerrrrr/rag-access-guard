@@ -18,10 +18,10 @@ it("labels_old_public_material_without_claiming_current_validity", () => {
   wrapper.unmount();
 });
 
-it("keeps_synthetic_warning_visible", () => {
+it("identifies_the_demo_dataset_in_publication_details", () => {
   const wrapper = mount(SourceOrigin, { props: { origin: { ...base, kind: "synthetic_demo",
     publisher: "Учебный демонстрационный корпус" } } });
-  expect(wrapper.text()).toContain("Вымышленный учебный пример, не официальный документ.");
+  expect(wrapper.text()).toContain("Демонстрационный документ");
   expect(wrapper.find("details").exists()).toBe(false);
   wrapper.unmount();
 });

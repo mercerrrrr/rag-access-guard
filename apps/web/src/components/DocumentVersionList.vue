@@ -24,15 +24,18 @@ const labels = { stored: "Сохранено", chunked: "Разбито на ф�
         :key="version.id"
       >
         <p><strong>{{ labels[version.status] }}</strong> · {{ version.id === activeVersionId ? "Активная версия" : "Неактивная версия" }}</p>
-        <dl>
-          <dt>Идентификатор</dt><dd>{{ version.id }}</dd>
-          <dt>Создана</dt><dd>{{ new Date(version.created_at).toLocaleString("ru-RU") }}</dd>
-          <dt>Размер</dt><dd>{{ version.byte_size.toLocaleString("ru-RU") }} байт</dd>
-          <dt>SHA-256</dt><dd class="versions__hash">
-            {{ version.content_sha256 }}
-          </dd>
-        </dl>
-        <SourceOrigin :origin="version.origin" />
+        <details class="source-inspector__details">
+          <summary>Сведения о версии</summary>
+          <dl>
+            <dt>Идентификатор</dt><dd>{{ version.id }}</dd>
+            <dt>Создана</dt><dd>{{ new Date(version.created_at).toLocaleString("ru-RU") }}</dd>
+            <dt>Размер</dt><dd>{{ version.byte_size.toLocaleString("ru-RU") }} байт</dd>
+            <dt>SHA-256</dt><dd class="versions__hash">
+              {{ version.content_sha256 }}
+            </dd>
+          </dl>
+          <SourceOrigin :origin="version.origin" />
+        </details>
         <button
           v-if="canReadContent && version.id === activeVersionId"
           type="button"

@@ -5,6 +5,7 @@ import type { DocumentUpload as UploadValue } from "@/api/documentTypes";
 import { useSession } from "@/composables/sessionContext";
 import { createDocumentsState } from "@/composables/useDocuments";
 import PageHeader from "@/components/PageHeader.vue";
+import SourceOrigin from "@/components/SourceOrigin.vue";
 import DocumentList from "@/components/DocumentList.vue";
 import DocumentUpload from "@/components/DocumentUpload.vue";
 import DocumentVersionList from "@/components/DocumentVersionList.vue";
@@ -95,9 +96,16 @@ async function uploadVersion(value: UploadValue) {
           <h2 id="document-title">
             {{ state.selected.value.title }}
           </h2>
-          <p class="document-detail__id">
-            {{ state.selected.value.id }}
-          </p>
+          <details
+            :key="state.selected.value.id"
+            class="source-inspector__details"
+          >
+            <summary>Сведения о документе</summary>
+            <p class="document-detail__id">
+              Идентификатор: {{ state.selected.value.id }}
+            </p>
+            <SourceOrigin :origin="state.selected.value.origin" />
+          </details>
           <template v-if="administrative">
             <form
               class="session-form"

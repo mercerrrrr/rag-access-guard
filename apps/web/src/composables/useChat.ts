@@ -6,7 +6,7 @@ import { createChatSubmission } from "@/composables/chatSubmission";
 import { createSourceInspector } from "@/composables/useSourceInspector";
 import type { SessionState } from "@/composables/useSession";
 
-export function createChatState(api: ChatApi, session: SessionState) {
+export function createChatState(api: ChatApi, session: SessionState, onCreate?: (id: string) => Promise<boolean>) {
   const thread = ref<ThreadDetail | null>(null);
   const threads = ref<readonly ThreadView[]>([]);
   const loading = ref(false);
@@ -22,7 +22,7 @@ export function createChatState(api: ChatApi, session: SessionState) {
     setMessage: (value) => { message.value = value; },
     clearSources: () => { inspector.clear(); selectedTurn.value = null; },
     missing: () => { resetView(); submission.discardRetry(); message.value = "Диалог недоступен."; },
-    refresh: loadThread, selectTurn, listThreads,
+    refresh: loadThread, selectLatest, listThreads,
   });
   const { sending, retryRequest, pendingSubmission, completedSubmission, progress } = submission;
   const sources = computed(() => {
@@ -53,6 +53,10 @@ export function createChatState(api: ChatApi, session: SessionState) {
     selectedTurn.value = thread.value?.turns.some((turn) => turn.id === id && turn.state === "available")
       ? id : null;
   }
+  function selectLatest() {
+    const latest = thread.value?.turns.at(-1);
+    selectedTurn.value = latest?.state === "available" ? latest.id : null;
+  }
   async function listThreads() {
     const current = epoch;
     try {
@@ -74,10 +78,12 @@ export function createChatState(api: ChatApi, session: SessionState) {
       if (current !== epoch) return;
       if (result.ok) {
         thread.value = result.value;
+        selectLatest();
         if (discardRetry) {
           submission.discardRetry();
           message.value = "История обновлена. Проверьте сохранённые вопросы перед новой отправкой; сервер мог продолжить предыдущий запрос.";
         }
+        if (!discardRetry) submission.resume(result.value);
         return true;
       }
       else message.value = result.error.status === 404 ? "Диалог недоступен."
@@ -105,6 +111,9 @@ export function createChatState(api: ChatApi, session: SessionState) {
         if (!result.ok) { message.value = "Не удалось создать диалог. Повторите позже."; return; }
         thread.value = { ...result.value, turns: [] };
         currentId = result.value.id;
+        threads.value = [result.value, ...threads.value.filter(item => item.id !== result.value.id)];
+        if (onCreate && !await onCreate(result.value.id)) return;
+        if (current !== epoch) return;
       } catch (error) { if (!(error instanceof ApiError)) throw error; }
       finally { if (current === epoch) loading.value = false; }
     }
@@ -141,7 +150,7 @@ export function createChatState(api: ChatApi, session: SessionState) {
   }
   return { thread: readonly(thread), threads: readonly(threads), loading: readonly(loading),
     sending: readonly(sending), message: readonly(message), selectedTurn: readonly(selectedTurn),
-    pendingSubmission, completedSubmission, progress,
+    pendingSubmission, completedSubmission, restoredId: submission.restoredId, progress,
     retryRequest: readonly(retryRequest), sources, inspector, loadThread, listThreads,
     sendQuestion, retry, selectTurn, cancel, newThread, clear,
     dispose: () => { clear(); unsubscribe(); inspector.dispose(); } };
