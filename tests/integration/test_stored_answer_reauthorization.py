@@ -7,6 +7,7 @@ from sqlalchemy import text
 from rag_access_guard import PolicySnapshot, SourceRef
 from rag_access_guard_api.adapters.policy import PostgresPolicyReader
 from rag_access_guard_api.schemas.chat import MessageRequest, ThreadDetail
+from tests.integration.policy_probe import capture_sql
 from tests.support.chat import ChatHttp, seed_pending
 from tests.support.stored_chat import StoredChatCase
 
@@ -59,7 +60,9 @@ def test_intermediate_policy_failure_masks_every_protected_answer(
         return await original(reader, principal_id, source_refs, thread_id=thread_id)
 
     monkeypatch.setattr(PostgresPolicyReader, "snapshot", intermittent)
-    response = stored_chat_case.read()
+    with capture_sql() as statements:
+        response = stored_chat_case.read()
+    assert not any("chat_turns.answer" in sql or "documents.title" in sql for sql in statements)
     assert response.status_code == 200
     detail = ThreadDetail.model_validate_json(response.content)
     assert all(turn.state == "unavailable" for turn in detail.turns)

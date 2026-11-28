@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from uuid import UUID
 
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -58,10 +58,15 @@ async def read_version_origin(
     )
     if row is None:
         return None
+    return verified_origin(row[0], row[1])
+
+
+def verified_origin(metadata: dict[str, JsonValue] | None, digest: str | None) -> DocumentOrigin:
+    """Verify a stored origin digest before projecting its publisher metadata."""
     try:
-        origin = DocumentOrigin.model_validate(row[0])
+        origin = DocumentOrigin.model_validate(metadata)
     except ValidationError:
         raise InvalidOriginError from None
-    if canonical_origin_hash(origin) != row[1]:
+    if canonical_origin_hash(origin) != digest:
         raise InvalidOriginError
     return origin
