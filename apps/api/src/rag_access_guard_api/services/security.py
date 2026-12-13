@@ -14,6 +14,7 @@ from rag_access_guard_api.persistence import PolicyState, Session, User
 from rag_access_guard_api.schemas.auth import SessionPrincipal, UserView
 from rag_access_guard_api.services.audit import AuditRecord, write_audit
 from rag_access_guard_api.services.errors import UnauthenticatedError
+from rag_access_guard_api.services.origin import TransactionOrigins
 from rag_access_guard_api.services.tokens import token_digest
 
 
@@ -54,6 +55,7 @@ class ReadUoW:
     revision: int
     user: UserView
     csrf_digest: bytes
+    origins: TransactionOrigins
 
 
 class MutationUoW:
@@ -133,6 +135,7 @@ async def _gate(connection: AsyncConnection, digest: bytes, revision: int) -> Re
         revision,
         UserView(id=user[0], login=user[1], display_name=user[2], is_admin=user[3]),
         session[2],
+        TransactionOrigins(connection),
     )
 
 

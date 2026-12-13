@@ -5,13 +5,12 @@ from collections.abc import Iterable
 from typing import assert_never
 from uuid import UUID
 
-from sqlalchemy import Nullable, any_, literal, select
+from sqlalchemy import any_, literal, select
 
 from rag_access_guard import Guard, SourceRef
 from rag_access_guard_api.adapters.llm import FakeTokenCounter
 from rag_access_guard_api.adapters.policy import PostgresPolicyReader
 from rag_access_guard_api.persistence import ChatTurn, Document, DocumentVersion, TurnSource
-from rag_access_guard_api.persistence.origins import DocumentOriginRecord
 from rag_access_guard_api.schemas.chat import (
     AvailableTurn,
     PendingTurn,
@@ -23,7 +22,6 @@ from rag_access_guard_api.schemas.chat import (
 from rag_access_guard_api.services.chat_repository import get_owned_thread
 from rag_access_guard_api.services.chat_state import StoredTurn, neutral_view
 from rag_access_guard_api.services.chat_turns import load_turns
-from rag_access_guard_api.services.origin import verified_origin
 from rag_access_guard_api.services.security import ReadUoW, database_clock, revalidate_session
 from rag_access_guard_api.services.source_closure import closure_matches
 from rag_access_guard_api.services.sources import build_source_url
@@ -159,21 +157,14 @@ async def _source_views(uow: ReadUoW, refs: Iterable[SourceRef]) -> dict[SourceR
         refs_by_version[ref.document_version_id].add(ref)
     rows = (
         await uow.connection.execute(
-            select(
-                DocumentVersion.id,
-                Document.title,
-                Nullable(DocumentOriginRecord.version_id),
-                Nullable(DocumentOriginRecord.origin),
-                Nullable(DocumentOriginRecord.origin_sha256),
-            )
+            select(DocumentVersion.id, Document.title)
             .join(Document, Document.id == DocumentVersion.document_id)
-            .outerjoin(DocumentOriginRecord, DocumentOriginRecord.version_id == DocumentVersion.id)
             .where(DocumentVersion.id == any_(literal(list(refs_by_version))))
         )
     ).tuples()
     sources: dict[SourceRef, SourceView] = {}
-    for version, title, origin_id, metadata, digest in rows:
-        origin = None if origin_id is None else verified_origin(metadata, digest)
+    for version, title in rows:
+        origin = uow.origins.get(version)
         for ref in refs_by_version[version]:
             sources[ref] = SourceView(
                 document_id=ref.document_id,

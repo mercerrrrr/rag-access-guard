@@ -10,7 +10,7 @@ from rag_access_guard_api.adapters.canonical import CanonicalChunk, canonical_qu
 from rag_access_guard_api.persistence import ChatThread, Document, DocumentChunk, DocumentVersion
 from rag_access_guard_api.schemas.search import InvalidProvenanceError
 from rag_access_guard_api.services.access import readable_document
-from rag_access_guard_api.services.origin import InvalidOriginError, read_version_origin
+from rag_access_guard_api.services.origin import InvalidOriginError
 from rag_access_guard_api.services.security import ReadUoW
 
 
@@ -54,9 +54,8 @@ class PostgresPolicyReader:
                 ).scalar_one_or_none()
                 is not None
             )
-        allowed: list[SourceRef] = []
-        denied: list[SourceRef] = []
-        hashes: list[tuple[SourceRef, str]] = []
+        eligible: dict[SourceRef, str] = {}
+        allowed: dict[SourceRef, str] = {}
         valid = live
         if live:
             for ref in requested:
@@ -79,35 +78,30 @@ class PostgresPolicyReader:
                 row = (await self.uow.connection.execute(query)).mappings().one_or_none()
                 if row is None:
                     valid = False
-                    denied.append(ref)
                     continue
                 canonical = AuthorizedChunk.model_validate(row)
                 try:
                     candidate = canonical.candidate()
                 except InvalidProvenanceError:
                     valid = False
-                    denied.append(ref)
                     continue
                 if canonical.allowed and owned is not False:
-                    try:
-                        _ = await read_version_origin(self.uow.connection, ref.document_version_id)
-                    except InvalidOriginError:
-                        valid = False
-                        denied.append(ref)
-                        continue
-                    allowed.append(ref)
-                    hashes.append((ref, candidate.content_sha256))
-                else:
-                    denied.append(ref)
-        else:
-            denied.extend(requested)
+                    eligible[ref] = candidate.content_sha256
+            await self.uow.origins.load(ref.document_version_id for ref in eligible)
+            for ref, content_hash in eligible.items():
+                try:
+                    _ = self.uow.origins.get(ref.document_version_id)
+                except InvalidOriginError:
+                    valid = False
+                    continue
+                allowed[ref] = content_hash
         return PolicySnapshot(
             principal_id=principal_id,
             revision=self.uow.revision,
             allowed_refs=tuple(allowed),
-            denied_refs=tuple(denied),
+            denied_refs=tuple(ref for ref in requested if ref not in allowed),
             provenance_valid=valid,
             principal_active=live,
             thread_owned=owned,
-            canonical_chunk_hashes=tuple(hashes),
+            canonical_chunk_hashes=tuple(allowed.items()),
         )

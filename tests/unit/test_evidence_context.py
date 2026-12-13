@@ -7,12 +7,48 @@ from tests.unit.test_extractive_model_profile import PASSAGE, REF, context_for, 
 
 from rag_access_guard_api.schemas.generation import GenerationUnavailable
 from rag_access_guard_api.services.evidence_context import (
+    HISTORY_LABEL,
+    EvidencePassage,
     evidence_passages,
     model_passages,
     passages,
 )
 from rag_access_guard_api.services.evidence_selection import NO_EVIDENCE, render_selection
-from rag_access_guard_api.services.origin_context import SYNTHETIC_LABEL
+from rag_access_guard_api.services.origin_context import OFFICIAL_LABEL, SYNTHETIC_LABEL
+
+
+@pytest.mark.parametrize(
+    "old_text", [PASSAGE, f"{SYNTHETIC_LABEL}\n\n{PASSAGE}"], ids=["bare", "labelled"]
+)
+def test_selected_current_quote_replaces_its_exact_history_echo(
+    monkeypatch: pytest.MonkeyPatch, old_text: str
+) -> None:
+    counter = select_counter(monkeypatch)
+    entries = (
+        EvidencePassage(PASSAGE, (SYNTHETIC_LABEL,)),
+        EvidencePassage(old_text, (HISTORY_LABEL, SYNTHETIC_LABEL), "Earlier question"),
+    )
+    answer = render_selection('{"paragraph_ids":[1,0]}', entries, counter)
+    assert answer == f"{SYNTHETIC_LABEL}\n\n{PASSAGE}"
+    history_only = render_selection('{"paragraph_ids":[1]}', entries, counter)
+    assert history_only == f"{HISTORY_LABEL}\n\n{SYNTHETIC_LABEL}\n\n{old_text}"
+
+
+@pytest.mark.parametrize(
+    ("old_text", "origin"),
+    [(PASSAGE + " 42", SYNTHETIC_LABEL), (PASSAGE, OFFICIAL_LABEL)],
+    ids=["different-text", "different-publisher"],
+)
+def test_distinct_historical_quote_or_publisher_label_is_preserved(
+    monkeypatch: pytest.MonkeyPatch, old_text: str, origin: str
+) -> None:
+    counter = select_counter(monkeypatch)
+    entries = (
+        EvidencePassage(PASSAGE, (SYNTHETIC_LABEL,)),
+        EvidencePassage(old_text, (HISTORY_LABEL, origin), "Earlier question"),
+    )
+    answer = render_selection('{"paragraph_ids":[0,1]}', entries, counter)
+    assert answer == f"{SYNTHETIC_LABEL}\n\n{PASSAGE}\n\n{HISTORY_LABEL}\n\n{origin}\n\n{old_text}"
 
 
 def test_passage_grouping_preserves_source_substrings_and_complete_headings() -> None:

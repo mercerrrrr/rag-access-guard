@@ -19,6 +19,7 @@ from rag_access_guard_api.adapters import llm
 from rag_access_guard_api.adapters.canonical import CanonicalChunk, canonical_query
 from rag_access_guard_api.adapters.model_tokens import ModelTokenCounter
 from rag_access_guard_api.routes import chat as routes
+from rag_access_guard_api.schemas.access import AccessibleDocuments
 from rag_access_guard_api.services import chat
 from rag_access_guard_api.services.chat_state import GenerationAttempt
 from rag_access_guard_api.services.model_profiles import InstructManifest, ProfileId
@@ -28,6 +29,51 @@ from rag_access_guard_api.services.security import ReadUoW
 from tests.integration.test_chat_history_boundaries import add_document
 from tests.integration.test_document_origin import request, synthetic_origin, upload_origin
 from tests.support.chat_generation import ChatCase
+from tests.support.security_sql import policy_transactions
+
+
+def origin_queries(transactions: list[list[str]]) -> list[int]:
+    return [sum("from document_origins" in sql.lower() for sql in tx) for tx in transactions]
+
+
+def test_registry_loads_authorized_origins_once_and_refreshes_after_revocation(
+    chat_case: ChatCase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref = upload_origin(chat_case, monkeypatch, synthetic_origin())
+    other = add_document(chat_case)
+
+    with policy_transactions() as listing:
+        response = chat_case.client.get("/api/documents")
+    documents = AccessibleDocuments.model_validate_json(response.content).items
+    assert {doc.id: doc.origin for doc in documents} == {
+        ref.document_id: synthetic_origin(),
+        other.id: None,
+    }
+    assert sum(origin_queries(listing)) == 1
+
+    chat_case.revoke()
+    current = AccessibleDocuments.model_validate_json(
+        chat_case.client.get("/api/documents").content
+    )
+    assert [doc.id for doc in current.items] == [other.id]
+    assert current.items[0].origin is None
+
+
+def test_each_generation_gate_reads_its_own_origin_batch(
+    chat_case: ChatCase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref = upload_origin(chat_case, monkeypatch, synthetic_origin())
+    other = add_document(chat_case)
+    with policy_transactions() as generation:
+        answer = chat_case.send(request())
+    assert answer.turn.state == "available"
+    assert {source.document_id: source.origin for source in answer.turn.sources} == {
+        ref.document_id: synthetic_origin(),
+        other.id: None,
+    }
+    counts = [count for count in origin_queries(generation) if count]
+    assert len(counts) >= 3
+    assert max(counts) == 1, counts
 
 
 @pytest.mark.parametrize("unknown", [False, True])

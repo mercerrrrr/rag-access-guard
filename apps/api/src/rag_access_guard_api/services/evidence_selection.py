@@ -14,6 +14,7 @@ from rag_access_guard_api.schemas.evidence_context import (
 )
 from rag_access_guard_api.schemas.generation import GenerationUnavailable
 from rag_access_guard_api.services.evidence_context import (
+    HISTORY_LABEL,
     EvidencePassage,
     evidence_passages,
     model_passages,
@@ -127,8 +128,16 @@ def render_selection(
         raise GenerationUnavailable
     blocks: list[str] = []
     previous_labels: tuple[str, ...] = ()
+    current: set[tuple[tuple[str, ...], str]] = set()
     for index in sorted(selected):
         entry = entries[index]
+        # Current chunks precede history. A stored quotation can include its original label.
+        if entry.previous_question is None:
+            history_labels = (HISTORY_LABEL, *entry.labels)
+            current.add((history_labels, entry.text))
+            current.add((history_labels, "\n\n".join((*entry.labels, entry.text))))
+        elif (entry.labels, entry.text) in current:
+            continue
         if entry.labels != previous_labels:
             blocks.extend(entry.labels)
             previous_labels = entry.labels

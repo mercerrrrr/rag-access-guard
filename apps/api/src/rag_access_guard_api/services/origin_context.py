@@ -31,7 +31,6 @@ from rag_access_guard_api.services.model_profiles import get_model_profile
 from rag_access_guard_api.services.origin import (
     InvalidOriginError,
     canonical_origin_hash,
-    read_version_origin,
 )
 from rag_access_guard_api.services.security import ReadUoW
 
@@ -110,12 +109,8 @@ async def selected_annotations(
     uow: ReadUoW, refs: tuple[SourceRef, ...]
 ) -> tuple[OriginAnnotation, ...]:
     """Call only after authorizing the exact selected refs in this protected UoW."""
-    return tuple(
-        [
-            annotation(ref, await read_version_origin(uow.connection, ref.document_version_id))
-            for ref in refs
-        ]
-    )
+    await uow.origins.load(ref.document_version_id for ref in refs)
+    return tuple(annotation(ref, uow.origins.get(ref.document_version_id)) for ref in refs)
 
 
 def request_tokens(counter: TokenCounter, *, user_input: str, context: str) -> tuple[int, int]:
