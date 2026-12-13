@@ -2,12 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { chatApi } from "@/api/chat";
+import type { ThreadView } from "@/api/types";
 import { demoApi } from "@/api/demo";
 import { createAssistantGuidance } from "@/composables/useAssistantGuidance";
 import { routeToCreatedThread } from "@/composables/createdThreadRoute";
 import { createChatState } from "@/composables/useChat";
 import { useSession } from "@/composables/sessionContext";
 import AppShell from "@/components/AppShell.vue";
+import ActionIcon from "@/components/ActionIcon.vue";
 import AssistantWelcome from "@/components/AssistantWelcome.vue";
 import ChatComposer from "@/components/ChatComposer.vue";
 import ChatTurn from "@/components/ChatTurn.vue";
@@ -24,6 +26,28 @@ const guidance = createAssistantGuidance(demoApi, session);
 const draft = ref("");
 const composer = ref<{ focus(): void } | null>(null);
 const inspectorPanel = ref<HTMLElement | null>(null);
+const transcript = ref<HTMLElement | null>(null);
+const threadTime = new Intl.DateTimeFormat("ru", { dateStyle: "short", timeStyle: "medium" });
+const recentThreads = computed(() => {
+  const recent = new Map<string, ThreadView>();
+  const current = chat.thread.value;
+  for (const item of chat.threads.value) {
+    const title = item.title.trim();
+    if (!title || item.id === current?.id || title === current?.title.trim() || recent.has(title)) continue;
+    recent.set(title, item);
+    if (recent.size === 6) break;
+  }
+  return [...recent.values()];
+});
+const history = computed(() => {
+  const counts = new Map<string, number>();
+  for (const { title } of chat.threads.value) counts.set(title, (counts.get(title) ?? 0) + 1);
+  return chat.threads.value.map(({ id, title, created_at }) => {
+    const created = Date.parse(created_at);
+    const repeat = (counts.get(title) ?? 0) > 1 && Number.isFinite(created);
+    return { id, label: repeat ? title + " · " + threadTime.format(created) : title };
+  });
+});
 const welcome = computed(() => !chat.pendingSubmission.value && !chat.restoredId.value && !chat.thread.value?.turns.length
   && (route.params["threadId"] === undefined || chat.thread.value !== null));
 const heading = computed(() => {
@@ -93,6 +117,13 @@ watch(chat.completedSubmission, (result) => {
   if (!result || chat.thread.value?.id !== result.threadId || chat.retryRequest.value !== null) return;
   if (draft.value === result.userInput) draft.value = "";
 });
+
+watch(() => localPending.value?.request_id ?? chat.thread.value?.turns.at(-1)?.id, async (id) => {
+  if (!id) return;
+  await nextTick();
+  const last = transcript.value?.lastElementChild;
+  if (last?.getClientRects().length) last.scrollIntoView({ block: "nearest" });
+});
 async function selectTurn(id: string) {
   chat.selectTurn(id);
   await nextTick();
@@ -102,46 +133,82 @@ async function selectTurn(id: string) {
 </script>
 
 <template>
-  <AppShell>
-    <div class="chat-workspace">
+  <AppShell :show-context="chat.sources.value.length > 0">
+    <template #sidebar>
+      <nav
+        v-if="recentThreads.length"
+        class="chat-recent"
+        aria-label="Недавние диалоги"
+      >
+        <h2>Недавние</h2>
+        <RouterLink
+          v-for="item in recentThreads"
+          :key="item.id"
+          :title="item.title"
+          :to="'/chat/' + item.id"
+        >
+          {{ item.title }}
+        </RouterLink>
+      </nav>
+    </template>
+    <div
+      class="chat-workspace"
+      :class="{ 'chat-workspace--start': welcome }"
+    >
       <header class="chat-header">
-        <h1>{{ heading }}</h1>
+        <h1
+          v-if="!welcome"
+          class="sr-only"
+        >
+          {{ heading }}
+        </h1>
         <div class="chat-toolbar">
-          <label for="thread-choice">Диалог</label>
+          <label
+            for="thread-choice"
+            class="sr-only"
+          >Диалог</label>
+          <ActionIcon name="history" />
           <select
             id="thread-choice"
+            :title="heading"
             :value="chat.thread.value?.id ?? ''"
             @change="chooseThread"
           >
             <option value="">
-              Новый диалог
+              История диалогов
             </option>
             <option
-              v-for="item in chat.threads.value"
+              v-for="item in history"
               :key="item.id"
               :value="item.id"
             >
-              {{ item.title }}
+              {{ item.label }}
             </option>
           </select>
           <button
             class="session-button"
             type="button"
+            title="Новый диалог"
             @click="newConversation"
           >
-            Новый
+            <ActionIcon name="add" />
+            <span>Новый</span>
           </button>
           <button
             class="session-button"
             type="button"
+            title="Обновить"
             :disabled="chat.loading.value"
             @click="refresh"
           >
-            Обновить
+            <ActionIcon name="refresh" />
+            <span class="sr-only">Обновить</span>
           </button>
         </div>
       </header>
       <div
+        v-if="!welcome"
+        ref="transcript"
         class="chat-transcript"
         :aria-busy="chat.loading.value"
       >
@@ -151,15 +218,6 @@ async function selectTurn(id: string) {
         >
           Загружаем диалог…
         </p>
-        <AssistantWelcome
-          v-else-if="welcome"
-          :items="guidance.items.value"
-          :system="guidance.system.value"
-          :loading="guidance.loading.value"
-          :disabled="chat.sending.value || chat.retryRequest.value !== null"
-          :message="guidance.message.value"
-          @choose="chooseQuestion"
-        />
         <ChatTurn
           v-for="turn in chat.thread.value?.turns ?? []"
           :key="turn.id"
@@ -218,15 +276,32 @@ async function selectTurn(id: string) {
           Проверить историю и продолжить
         </button>
       </div>
-      <ChatComposer
-        ref="composer"
-        v-model="draft"
-        :disabled="chat.loading.value || chat.sending.value || chat.retryRequest.value !== null
-          || (route.params['threadId'] !== undefined && chat.thread.value === null)"
-        :sending="chat.sending.value"
-        @send="send"
-        @cancel="chat.cancel"
-      />
+      <div
+        class="chat-compose-area"
+        :class="{ 'chat-empty': welcome }"
+      >
+        <h1 v-if="welcome">
+          Что найти в документах?
+        </h1>
+        <ChatComposer
+          ref="composer"
+          v-model="draft"
+          :disabled="chat.loading.value || chat.sending.value || chat.retryRequest.value !== null
+            || (route.params['threadId'] !== undefined && chat.thread.value === null)"
+          :sending="chat.sending.value"
+          @send="send"
+          @cancel="chat.cancel"
+        />
+        <AssistantWelcome
+          v-if="welcome"
+          :items="guidance.items.value"
+          :system="guidance.system.value"
+          :loading="guidance.loading.value"
+          :disabled="chat.sending.value || chat.retryRequest.value !== null"
+          :message="guidance.message.value"
+          @choose="chooseQuestion"
+        />
+      </div>
     </div>
     <template #context>
       <div
@@ -235,24 +310,11 @@ async function selectTurn(id: string) {
         tabindex="-1"
         aria-label="Источники выбранного ответа"
       >
-        <p
-          v-if="!chat.sources.value.length"
-          class="chat-hint"
-        >
-          {{ chat.thread.value?.turns.at(-1)?.state === "unavailable"
-            ? "Источники этого ответа недоступны." : "Здесь появятся источники ответа." }}
-        </p>
         <SourceList
           :sources="chat.sources.value"
           :selected="chat.inspector.selected.value?.chunk_id ?? null"
           @select="chat.inspector.open"
         />
-        <p
-          v-if="chat.sources.value.length"
-          class="chat-hint"
-        >
-          Нажмите на документ, чтобы открыть фрагмент.
-        </p>
         <SourceInspector
           :content="chat.inspector.content.value"
           :busy="chat.inspector.busy.value"

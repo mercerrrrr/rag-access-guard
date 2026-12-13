@@ -19,7 +19,10 @@ const label = computed(() => {
 </script>
 
 <template>
-  <div class="request-progress">
+  <div
+    class="request-progress"
+    :data-running="!['unavailable', 'expired', 'stopped'].includes(phase)"
+  >
     <p
       role="status"
       aria-live="polite"

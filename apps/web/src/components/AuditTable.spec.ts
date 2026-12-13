@@ -14,6 +14,12 @@ it("renders_only_allowlisted_metadata_and_explicit_utc_time", () => {
   const wrapper = mount(AuditTable, { props: { items: [extra] } });
   expect(wrapper.text()).toContain(auditEvent.id); expect(wrapper.text()).toContain(auditEvent.document_id);
   expect(wrapper.text()).toContain("UTC"); expect(wrapper.text()).toContain("Разрешение отозвано");
+  const details = wrapper.get<HTMLDetailsElement>("details");
+  expect(details.element.open).toBe(false);
+  expect(details.get("summary").text()).toBe("Подробнее");
+  expect(details.text()).toContain(auditEvent.id);
+  expect(details.text()).toContain(auditEvent.document_id);
+  expect(wrapper.get("strong").text()).toBe("Разрешение отозвано");
   expect(wrapper.text()).toContain("Не указан"); expect(wrapper.text()).not.toContain("PRIVATE");
   expect(wrapper.text()).not.toContain("SECRET"); expect(wrapper.findAll("tbody tr")).toHaveLength(1);
 });

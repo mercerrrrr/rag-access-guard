@@ -6,6 +6,7 @@ import type { Grant, UserPatch } from "@/api/accessTypes";
 import { useSession } from "@/composables/sessionContext";
 import { createAccessState } from "@/composables/useAccess";
 import PageHeader from "@/components/PageHeader.vue";
+import ActionIcon from "@/components/ActionIcon.vue";
 import PermissionEditor from "@/components/PermissionEditor.vue";
 import RoleMembershipEditor from "@/components/RoleMembershipEditor.vue";
 import UserCapabilityEditor from "@/components/UserCapabilityEditor.vue";
@@ -47,23 +48,19 @@ async function saveUser(patch: UserPatch) { if (selectedUser.value) await state.
 </script>
 <template>
   <div>
-    <PageHeader
-      title="Доступ"
-      description="Прямые разрешения, роли и административные полномочия."
-    />
-    <div
-      v-if="session.user.value?.is_admin"
-      class="access-workspace"
-      :aria-busy="state.busy.value"
-    >
-      <div class="access-actions">
+    <PageHeader title="Доступ">
+      <div
+        v-if="session.user.value?.is_admin"
+        class="access-actions"
+      >
         <button
           type="button"
           class="session-button"
           :disabled="state.busy.value"
           @click="state.load()"
         >
-          Обновить данные
+          <ActionIcon name="refresh" />
+          <span>Обновить данные</span>
         </button>
         <p
           v-if="state.busy.value"
@@ -72,6 +69,12 @@ async function saveUser(patch: UserPatch) { if (selectedUser.value) await state.
           Запрос выполняется…
         </p>
       </div>
+    </PageHeader>
+    <div
+      v-if="session.user.value?.is_admin"
+      class="access-workspace"
+      :aria-busy="state.busy.value"
+    >
       <p
         v-if="state.message.value"
         role="alert"
@@ -88,7 +91,7 @@ async function saveUser(patch: UserPatch) { if (selectedUser.value) await state.
           Разрешения на документ
         </h2>
         <p class="access-muted">
-          Для доступа достаточно прямого разрешения или разрешения любой текущей роли. Удаление одного основания не отменяет остальные.
+          Доступ сохраняется, пока есть хотя бы одно разрешение — личное или через роль.
         </p>
         <div class="session-field access-picker">
           <label for="grant-document">Документ</label>

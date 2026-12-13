@@ -41,6 +41,8 @@ it("choosing_a_verified_question_only_fills_and_focuses_the_composer", async () 
   const { wrapper, create, send } = await setup();
   try {
     expect(wrapper.text()).not.toContain("Локальная модель готова");
+    expect(wrapper.get("h1").text()).toBe("Что найти в документах?");
+    expect(wrapper.get(".chat-empty").find(".chat-composer").exists()).toBe(true);
     const choice = wrapper.findAll("button").find(button => button.text() === examples.items[0]?.question);
     expect(choice).toBeDefined();
     await choice?.trigger("click");
@@ -70,6 +72,28 @@ it("focus_clears_old_suggestions_before_the_fresh_response_and_does_not_revive_a
     await flushPromises();
     expect(wrapper.text()).not.toContain(examples.items[0]?.question);
     expect(wrapper.text()).not.toContain("Локальная модель готова");
+  } finally { wrapper.unmount(); }
+});
+
+it("only repeats a title in the complete history and keeps each conversation selectable", async () => {
+  const { wrapper, router } = await setup();
+  const latest = { ...thread, title: "Открыть заявку" };
+  const older = { ...latest, id: "00000000-0000-4000-8000-000000000022", created_at: "2026-09-10T00:00:00Z" };
+  const other = { ...thread, id: "00000000-0000-4000-8000-000000000023", title: "Срок ответа" };
+  vi.spyOn(chatApi, "list").mockResolvedValue([latest, older, other]);
+  vi.spyOn(chatApi, "detail").mockResolvedValue(older);
+  try {
+    await wrapper.get('button[title="Обновить"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findAll(".chat-recent a").map(link => link.text())).toEqual([latest.title, other.title]);
+    expect(wrapper.get(".chat-recent a").attributes("href")).toBe("/chat/" + latest.id);
+    const options = wrapper.findAll("select option");
+    expect(options).toHaveLength(4);
+    expect(options[1]?.text()).not.toBe(options[2]?.text());
+    await wrapper.get("select").setValue(older.id);
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/chat/" + older.id);
+    expect(wrapper.findAll(".chat-recent a").map(link => link.text())).toEqual([other.title]);
   } finally { wrapper.unmount(); }
 });
 

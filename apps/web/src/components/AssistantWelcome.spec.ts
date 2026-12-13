@@ -7,9 +7,10 @@ const props = { items: suggestions.items, system, loading: false, message: "" };
 it("explains_the_document_scope_and_emits_only_the_selected_question", async () => {
   const question = "<img src=x onerror=alert(1)>";
   const wrapper = mount(AssistantWelcome, { props: { ...props, items: [{ id: "q", question }] } });
-  expect(wrapper.text()).toContain("доступным документам");
-  expect(wrapper.text()).toContain("Напишите свой вопрос или выберите пример.");
-  expect(wrapper.text()).toContain("отредактируйте текст и нажмите «Отправить»");
+  expect(wrapper.get("h2").text()).toBe("Примеры вопросов");
+  expect(wrapper.get("ul").attributes("aria-label")).toBe("Примеры вопросов по доступным документам");
+  expect(wrapper.text()).toContain("Примеры вопросов");
+  expect(wrapper.text()).not.toContain("нажмите «Отправить»");
   expect(wrapper.text()).not.toContain("Исследовательский прототип");
   expect(wrapper.find('[role="status"]').exists()).toBe(false);
   expect(wrapper.find("img").exists()).toBe(false); expect(wrapper.find("a").exists()).toBe(false);
@@ -29,8 +30,9 @@ it("loading_unknown_and_search_unavailable_are_explicit_without_invented_example
   expect(wrapper.text()).toContain("Проверяем состояние модели"); expect(wrapper.find("button").exists()).toBe(false);
   await wrapper.setProps({ loading: false, message: "Не удалось загрузить подсказки. Повторите обновление." });
   expect(wrapper.text()).toContain("Состояние модели неизвестно");
-  expect(wrapper.text()).toContain("Введите вопрос и нажмите «Отправить».");
-  expect(wrapper.text()).not.toContain("выберите пример");
+  expect(wrapper.find("h2").exists()).toBe(false);
+  expect(wrapper.find("ul").exists()).toBe(false);
+  expect(wrapper.text()).not.toContain("Примеры вопросов");
   await wrapper.setProps({ system: { ...system, search: { state: "unavailable" } } });
   expect(wrapper.text()).toContain("Поиск по документам недоступен");
 });

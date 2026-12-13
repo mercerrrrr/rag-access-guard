@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import ActionIcon from "@/components/ActionIcon.vue";
 const input = defineModel<string>({ default: "" });
 const props = defineProps<{ readonly disabled: boolean; readonly sending: boolean }>();
 const emit = defineEmits<{ send: [input: string]; cancel: [] }>();
@@ -19,15 +20,18 @@ function keydown(event: KeyboardEvent) {
     class="chat-composer"
     @submit.prevent="submit"
   >
-    <label for="chat-question">Вопрос по документам</label>
+    <label
+      class="sr-only"
+      for="chat-question"
+    >Вопрос по документам</label>
     <textarea
       id="chat-question"
       ref="textarea"
       v-model="input"
-      rows="3"
+      rows="2"
       :disabled="disabled"
       aria-describedby="chat-input-hint"
-      placeholder="Какие сведения нужно найти?"
+      placeholder="Задайте вопрос по доступным документам"
       @keydown="keydown"
     />
     <div class="chat-composer__actions">
@@ -35,7 +39,7 @@ function keydown(event: KeyboardEvent) {
         id="chat-input-hint"
         class="chat-hint"
       >
-        Enter — отправить, Shift+Enter — новая строка.
+        <kbd>Enter</kbd> отправить <kbd>Shift + Enter</kbd> новая строка
       </p>
       <button
         v-if="sending"
@@ -46,11 +50,13 @@ function keydown(event: KeyboardEvent) {
         Остановить ожидание
       </button>
       <button
+        v-else
         class="session-button session-button--primary"
         type="submit"
         :disabled="disabled || !input.trim()"
       >
-        {{ sending ? 'Ожидаем ответ…' : 'Отправить' }}
+        Отправить
+        <ActionIcon name="send" />
       </button>
     </div>
   </form>

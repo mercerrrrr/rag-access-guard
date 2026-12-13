@@ -21,6 +21,69 @@ it("omits_only_the_leading_demo_label_in_an_entirely_attributed_demo_answer", as
   expect(wrapper.findAll(".answer-body p").map(p => p.text())).toEqual([notice, "Текст документа.", notice]);
 });
 
+it("keeps historical wording while hiding the repeated host prefix in a fully attributed answer", async () => {
+  const history = "Из ранее сохранённого ответа.";
+  const text = "Срок согласования составляет два рабочих дня.";
+  const answer = [history, notice, notice, text, notice].join("\n\n");
+  const synthetic = { ...source, origin: demoOrigin };
+  const turn = { ...reply.turn, state: "available" as const, message: null, user_input: notice, answer, sources: [synthetic] };
+  const wrapper = mount(ChatTurn, { props: { turn } });
+  expect(wrapper.findAll(".answer-body p").map(p => p.text())).toEqual([history, text, notice]);
+  await wrapper.setProps({ turn: { ...turn, sources: [source] } });
+  expect(wrapper.findAll(".answer-body p").map(p => p.text())).toEqual([history, notice, notice, text, notice]);
+});
+
+it("folds only an exact stored repetition of a currently quoted synthetic passage", async () => {
+  const text = "Срок согласования составляет два рабочих дня.";
+  const history = "Из ранее сохранённого ответа.";
+  const answer = [notice, text, history, notice, notice, text].join("\n\n");
+  const turn = { ...reply.turn, state: "available" as const, message: null, user_input: notice,
+    answer, sources: [{ ...source, origin: demoOrigin }] };
+  const wrapper = mount(ChatTurn, { props: { turn } });
+  expect(wrapper.get(".answer-body").text()).toBe(text);
+  await wrapper.setProps({ turn: { ...turn, answer: answer + " Дополнение." } });
+  expect(wrapper.findAll(".answer-body p").map(p => p.text()))
+    .toEqual([text, history, notice, notice, text + " Дополнение."]);
+});
+
+it("keeps a matched publication heading available without displacing the requested fact", async () => {
+  const heading = "Компания Пример\nРегламент\nDOC-4 · Редакция от 17 июня 2026 года\n\nПолучение оборудования";
+  const fact = "Ноутбук выдаёт дежурный инженер.";
+  const answer = [notice, heading, fact].join("\n\n");
+  const turn = { ...reply.turn, state: "available" as const, message: null, user_input: heading,
+    answer, sources: [{ ...source, origin: demoOrigin }] };
+  const wrapper = mount(ChatTurn, { props: { turn } });
+  expect(wrapper.get(".answer-body").text()).toBe(fact);
+  expect(wrapper.get("details").attributes("open")).toBeUndefined();
+  expect(wrapper.get("details p").text()).toBe(heading);
+  expect(wrapper.get('[aria-label="Вопрос"] p').text()).toBe(heading);
+  await wrapper.setProps({ turn: { ...turn, state: "unavailable", answer: null, sources: [],
+    user_input: "Когда?", message: "Ответ недоступен: права на один из источников изменились." } });
+  expect(wrapper.find("details").exists()).toBe(false);
+  expect(wrapper.text()).not.toContain("Регламент");
+  expect(wrapper.text()).not.toContain(fact);
+});
+
+it("does not collapse ambiguous, incomplete, untrusted or substantive text", async () => {
+  const header = "Компания Пример\n\nРегламент\n\nD-4 · Редакция от 17 июня 2026 года";
+  const fact = "На заявку ответят в течение часа.";
+  const answer = [notice, header, fact, "Без выходных."].join("\n\n");
+  const synthetic = { ...source, origin: demoOrigin };
+  const turn = { ...reply.turn, state: "available" as const, message: null, user_input: "Вопрос",
+    answer, sources: [synthetic] };
+  const wrapper = mount(ChatTurn, { props: { turn } });
+  expect(wrapper.get(".answer-body").text()).toContain(fact);
+  for (const test of [
+    { sources: [{ ...synthetic, title: "Другое название" }] }, { sources: [source] },
+    { sources: [synthetic, source] }, { answer: header }, { answer: notice + "\n\n" + header },
+    { answer: answer.replace("Редакция", "Отмена") }, { answer: fact + "\n\n" + answer },
+  ]) {
+    await wrapper.setProps({ turn: { ...turn, ...test } });
+    expect(wrapper.find("details").exists()).toBe(false);
+    expect(wrapper.get(".answer-body").text()).toContain("Регламент");
+  }
+});
+
 it("llm_url_is_plain_text", () => {
   const wrapper = mount(ChatTurn, { props: {
     turn: { ...reply.turn, state: "available", message: null,

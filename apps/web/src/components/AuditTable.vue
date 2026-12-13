@@ -9,7 +9,9 @@ const timestamp = (value: string) => new Date(value).toISOString().replace("T", 
     class="audit-table"
     role="table"
   >
-    <caption>События от новых к старым</caption>
+    <caption class="sr-only">
+      События от новых к старым
+    </caption>
     <thead role="rowgroup">
       <tr role="row">
         <th
@@ -32,7 +34,7 @@ const timestamp = (value: string) => new Date(value).toISOString().replace("T", 
           scope="col"
           role="columnheader"
         >
-          Идентификаторы
+          Детали
         </th>
       </tr>
     </thead>
@@ -43,42 +45,28 @@ const timestamp = (value: string) => new Date(value).toISOString().replace("T", 
         role="row"
       >
         <td role="cell">
-          <span
-            class="audit-mobile-label"
-            aria-hidden="true"
-          >Время</span>
           <time :datetime="item.occurred_at">{{ timestamp(item.occurred_at) }}</time>
         </td>
         <td role="cell">
-          <span
-            class="audit-mobile-label"
-            aria-hidden="true"
-          >Событие</span>
           <strong>{{ eventLabels[item.event_type] }}</strong><p>{{ stageLabels[item.stage] }}</p>
-          <p class="audit-code">
-            {{ item.id }}
-          </p>
         </td>
         <td role="cell">
-          <span
-            class="audit-mobile-label"
-            aria-hidden="true"
-          >Результат</span>
           <span>{{ outcomeLabels[item.outcome] }}</span>
-          <p>Ревизия {{ item.policy_revision }}</p><p>Источников: {{ item.source_count }}</p>
+          <p>Ревизия {{ item.policy_revision }}<span v-if="item.source_count"> · Источников {{ item.source_count }}</span></p>
         </td>
         <td role="cell">
-          <span
-            class="audit-mobile-label"
-            aria-hidden="true"
-          >Идентификаторы</span>
-          <dl class="audit-identifiers">
-            <dt>Инициатор</dt><dd>{{ item.actor_user_id ?? 'Не указан' }}</dd>
-            <dt>Пользователь</dt><dd>{{ item.principal_id ?? 'Не указан' }}</dd>
-            <dt>Документ</dt><dd>{{ item.document_id ?? 'Не указан' }}</dd>
-            <dt>Роль</dt><dd>{{ item.role_id ?? 'Не указана' }}</dd>
-            <dt>Разрешение</dt><dd>{{ item.grant_id ?? 'Не указано' }}</dd>
-          </dl>
+          <details>
+            <summary>Подробнее</summary>
+            <dl class="audit-identifiers">
+              <dt>Событие</dt><dd>{{ item.id }}</dd>
+              <dt>Инициатор</dt><dd>{{ item.actor_user_id ?? 'Не указан' }}</dd>
+              <dt>Пользователь</dt><dd>{{ item.principal_id ?? 'Не указан' }}</dd>
+              <dt>Документ</dt><dd>{{ item.document_id ?? 'Не указан' }}</dd>
+              <dt>Роль</dt><dd>{{ item.role_id ?? 'Не указана' }}</dd>
+              <dt>Разрешение</dt><dd>{{ item.grant_id ?? 'Не указано' }}</dd>
+              <dt>Число источников</dt><dd>{{ item.source_count }}</dd>
+            </dl>
+          </details>
         </td>
       </tr>
     </tbody>

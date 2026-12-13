@@ -12,6 +12,9 @@ for (const width of [1600, 375]) {
     await page.keyboard.press("Enter");
     const question = page.getByLabel("Вопрос по документам", { exact: true });
     await expect(question).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Что найти в документах?", level: 1 })).toBeVisible();
+    await expect(page.locator(".context-rail")).toHaveCount(0);
+    await expect(page.getByLabel("Диалог", { exact: true })).toBeVisible();
     await question.focus();
     await expect(question).toBeFocused();
     await question.fill("Проверка клавиатуры");

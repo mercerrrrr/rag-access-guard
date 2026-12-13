@@ -70,6 +70,7 @@ it("unavailable_turn_keeps_only_user_question", async () => {
   const wrapper = mount(ChatView, { global: { plugins: [router], provide: { [sessionKey]: session } } });
   await flushPromises();
   expect(wrapper.text()).toContain("Защищённый ответ");
+  expect(wrapper.find(".context-rail").exists()).toBe(true);
   expect(wrapper.get(".source-list").text()).toContain("Регламент");
   Object.defineProperty(wrapper.get(".chat-sources").element, "scrollIntoView", { value: () => undefined });
   await wrapper.findAll("button").find(button => button.text().startsWith("Источники ответа ("))?.trigger("click");
@@ -88,6 +89,7 @@ it("unavailable_turn_keeps_only_user_question", async () => {
   expect(wrapper.html()).not.toContain("Защищённый ответ");
   expect(wrapper.html()).not.toContain("Регламент");
   expect(wrapper.html()).not.toContain("SOURCE_BODY_53");
+  expect(wrapper.find(".context-rail").exists()).toBe(false);
   expect(wrapper.html()).not.toContain(source.chunk_id);
   expect(wrapper.get('[aria-label="Ответ"] [role="status"]').text())
     .toBe("Ответ недоступен: права на один из источников изменились.");

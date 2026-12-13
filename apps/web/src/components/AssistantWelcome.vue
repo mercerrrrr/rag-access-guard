@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Suggestion, SystemStatus } from "@/api/demo";
+import ActionIcon from "@/components/ActionIcon.vue";
 
 const props = defineProps<{ readonly items: readonly Suggestion[];
   readonly system: SystemStatus | null; readonly loading: boolean; readonly message: string;
@@ -24,19 +25,7 @@ const modelMessage = computed(() => {
 </script>
 
 <template>
-  <section
-    class="chat-empty"
-    aria-labelledby="assistant-purpose"
-  >
-    <h2 id="assistant-purpose">
-      Задайте вопрос по доступным документам
-    </h2>
-    <p v-if="items.length">
-      Напишите свой вопрос или выберите пример. При необходимости отредактируйте текст и нажмите «Отправить».
-    </p>
-    <p v-else>
-      Введите вопрос и нажмите «Отправить».
-    </p>
+  <div class="assistant-guidance">
     <p
       v-if="modelMessage"
       role="status"
@@ -55,6 +44,9 @@ const modelMessage = computed(() => {
     >
       {{ message }}
     </p>
+    <h2 v-if="items.length">
+      Примеры вопросов
+    </h2>
     <ul
       v-if="items.length"
       class="assistant-suggestions"
@@ -65,14 +57,15 @@ const modelMessage = computed(() => {
         :key="item.id"
       >
         <button
-          class="session-button"
           type="button"
+          title="Подставить вопрос"
           :disabled="loading || disabled"
           @click="$emit('choose', item.question)"
         >
-          {{ item.question }}
+          <span>{{ item.question }}</span>
+          <ActionIcon name="choose" />
         </button>
       </li>
     </ul>
-  </section>
+  </div>
 </template>

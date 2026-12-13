@@ -21,6 +21,9 @@
 }
 
 .session-panel__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin: 0;
   font-size: var(--font-size-section);
   font-weight: var(--font-weight-semibold);
@@ -64,6 +67,10 @@
 }
 
 .session-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   cursor: pointer;
   font-size: var(--font-size-label);
   font-weight: var(--font-weight-medium);
@@ -78,7 +85,7 @@
 .session-button--primary:hover { background: var(--color-accent-hover); }
 .session-button:disabled,
 .session-field input:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   color: var(--color-text-secondary);
   background: var(--color-surface-subtle);
   border-color: var(--color-border);
@@ -87,3 +94,8 @@
 .session-identity { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-inline-size: 0; }
 .session-identity__name { overflow-wrap: anywhere; font-size: var(--font-size-label); }
 .session-feedback { display: grid; gap: var(--space-3); padding: var(--space-5); justify-items: start; }
+
+.session-panel:has(.session-form) { max-inline-size: 24rem; }
+.session-form .session-button--primary { margin-block-start: var(--space-1); }
+.session-field input { border-color: var(--color-border-control); }
+.session-field input:focus-visible { box-shadow: var(--shadow-focus); }

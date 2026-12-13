@@ -7,6 +7,7 @@ import { createDocumentsState } from "@/composables/useDocuments";
 import PageHeader from "@/components/PageHeader.vue";
 import SourceOrigin from "@/components/SourceOrigin.vue";
 import DocumentList from "@/components/DocumentList.vue";
+import ActionIcon from "@/components/ActionIcon.vue";
 import DocumentUpload from "@/components/DocumentUpload.vue";
 import DocumentVersionList from "@/components/DocumentVersionList.vue";
 
@@ -40,13 +41,7 @@ async function uploadVersion(value: UploadValue) {
 
 <template>
   <div class="documents-view">
-    <PageHeader
-      title="Документы"
-      :description="admin
-        ? 'Управление документами и версиями. Чтение содержимого требует отдельного разрешения.'
-        : 'Документы, доступные вашей учётной записи. Права проверяются при каждом открытии.'"
-    />
-    <div class="documents-workspace">
+    <PageHeader title="Документы">
       <div class="documents-toolbar">
         <button
           type="button"
@@ -55,7 +50,8 @@ async function uploadVersion(value: UploadValue) {
           :disabled="state.busy.value"
           @click="state.refresh"
         >
-          Обновить реестр
+          <ActionIcon name="refresh" />
+          <span>Обновить реестр</span>
         </button>
         <p
           v-if="state.busy.value"
@@ -64,6 +60,8 @@ async function uploadVersion(value: UploadValue) {
           Запрос выполняется…
         </p>
       </div>
+    </PageHeader>
+    <div class="documents-workspace">
       <p
         v-if="state.message.value"
         class="session-error"
@@ -193,19 +191,22 @@ async function uploadVersion(value: UploadValue) {
                 Закрыть текст
               </button>
             </div>
-            <p class="document-detail__id">
-              Версия {{ state.content.value.document_version_id }}
-            </p>
             <p class="document-content__text">
               {{ state.content.value.text }}
             </p>
+            <details class="source-inspector__details">
+              <summary>Версия текста</summary>
+              <p class="document-detail__id">
+                {{ state.content.value.document_version_id }}
+              </p>
+            </details>
           </section>
         </section>
         <p
           v-else-if="!state.busy.value"
           class="document-detail__hint"
         >
-          Выберите документ в реестре.
+          Выберите документ из списка.
         </p>
       </div>
     </div>
@@ -221,12 +222,12 @@ async function uploadVersion(value: UploadValue) {
 .document-detail h2 { margin-block: 0 var(--space-3); font-size: var(--font-size-section); }
 .document-detail__id { color: var(--color-text-secondary); font-size: var(--font-size-label); overflow-wrap: anywhere; }
 .document-detail__hint { color: var(--color-text-secondary); }
-.documents-upload { border-block: var(--border-size-thin) solid var(--color-border); padding-block: var(--space-3); }
+.documents-upload { border-block-end: var(--border-size-thin) solid var(--color-border-subtle); padding-block-end: var(--space-3); }
 .document-detail .documents-upload { margin-block: var(--space-5); }
 .documents-upload summary { min-block-size: var(--size-control); align-content: center; cursor: pointer; font-weight: var(--font-weight-medium); }
 .documents-upload summary:focus-visible { outline: var(--size-focus-ring) solid var(--color-accent); }
 .document-content { margin-block-start: var(--space-5); border-block-start: var(--border-size-thin) solid var(--color-border); padding-block-start: var(--space-5); }
-.document-content__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.document-content__text { white-space: pre-wrap; overflow-wrap: anywhere; max-inline-size: var(--measure-reading); line-height: 1.65; }
 @media (min-width: 64rem) { .documents-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
 @media (max-width: 47.99rem) { .documents-workspace { padding: var(--space-4); } }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BookMark from "@/components/BookMark.vue";
 import { onBeforeUnmount, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -29,14 +30,12 @@ async function submit() {
     aria-labelledby="login-title"
   >
     <p class="session-panel__brand">
+      <BookMark />
       Помощник по базе знаний
     </p>
     <h1 id="login-title">
       Вход
     </h1>
-    <p class="session-panel__hint">
-      Используйте учётную запись, выданную администратором.
-    </p>
     <form
       class="session-form"
       :aria-busy="session.busy.value"

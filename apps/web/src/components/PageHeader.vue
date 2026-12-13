@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  description: string;
+  description?: string;
   title: string;
 }>();
 </script>
@@ -8,8 +8,13 @@ defineProps<{
 <template>
   <header class="page-header">
     <div class="page-header__copy">
-      <h1>{{ title }}</h1>
-      <p>{{ description }}</p>
+      <div>
+        <h1>{{ title }}</h1>
+        <p v-if="description">
+          {{ description }}
+        </p>
+      </div>
+      <slot />
     </div>
     <fluent-divider role="presentation" />
   </header>
@@ -21,6 +26,11 @@ defineProps<{
 }
 
 .page-header__copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   padding-block-end: var(--space-4);
 }
 

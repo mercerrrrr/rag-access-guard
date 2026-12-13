@@ -15,6 +15,7 @@ from starlette.staticfiles import StaticFiles
 from rag_access_guard_api.adapters import embeddings, llm
 from rag_access_guard_api.main import create_app
 from rag_access_guard_api.server import EVENT_LOOP_IMPORT
+from tests.e2e import ORIGIN, PORT
 from tests.e2e.guidance import seed_guidance
 from tests.e2e.presentation import PRESENTATION_ANSWER, PRESENTATION_QUESTION
 from tests.e2e.progress_control import ProgressControl, mount_progress_control
@@ -68,7 +69,7 @@ def main() -> None:
     ):
         environment.setenv("RAG_ACCESS_GUARD_DATABASE_URL", database_url)
         environment.setenv("RAG_ACCESS_GUARD_AUTH_LIMIT_SECRET", secrets.token_hex(32))
-        environment.setenv("RAG_ACCESS_GUARD_AUTH_ORIGIN", "http://127.0.0.1:54174")
+        environment.setenv("RAG_ACCESS_GUARD_AUTH_ORIGIN", ORIGIN)
         environment.setenv("RAG_ACCESS_GUARD_LOOPBACK_DEVELOPMENT", "true")
         environment.setenv(
             "RAG_ACCESS_GUARD_LLM_ADAPTER",
@@ -91,7 +92,7 @@ def main() -> None:
             uvicorn.run(
                 application,
                 host="127.0.0.1",
-                port=54174,
+                port=PORT,
                 loop=EVENT_LOOP_IMPORT,
                 proxy_headers=False,
                 access_log=False,

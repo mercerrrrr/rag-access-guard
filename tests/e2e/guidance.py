@@ -12,10 +12,10 @@ from rag_access_guard_api.persistence import DocumentChunk, DocumentVersion
 from rag_access_guard_api.schemas.auth import CsrfResponse, LoginResponse
 from rag_access_guard_api.schemas.documents import DocumentSummary
 from rag_access_guard_api.server import create_event_loop
+from tests.e2e import ORIGIN
 
 GUIDANCE_TITLE = "Synthetic guidance document"
 GUIDANCE_QUESTION = "Как подать учебную заявку?"
-ORIGIN = "http://127.0.0.1:54174"
 
 
 def seed_guidance(database_url: str, actors: dict[str, UUID], password: str, path: Path) -> None:

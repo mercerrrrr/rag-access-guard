@@ -4,8 +4,9 @@ import { z } from "zod";
 import { loginSchema, threadSchema } from "../src/api/types";
 import { adminDocumentSchema } from "../src/api/documentTypes";
 import { grantSchema } from "../src/api/accessTypes";
+import { origin } from "./origin";
 
-export const origin = "http://127.0.0.1:54174";
+export { origin };
 export type Actor = { context: BrowserContext; page: Page; id: string; headers: Record<string, string> };
 export type E2eActors = { student: Actor; teacher: Actor; staff: Actor; admin: Actor };
 type Scenario = { documentId: string; threadId: string; grantId: string; title: string };

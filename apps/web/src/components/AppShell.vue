@@ -3,9 +3,12 @@ import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import AboutSystemDialog from "@/components/AboutSystemDialog.vue";
+import ActionIcon from "@/components/ActionIcon.vue";
+import BookMark from "@/components/BookMark.vue";
 import NavigationIcon from "@/components/NavigationIcon.vue";
 import { useSession } from "@/composables/sessionContext";
 
+const props = withDefaults(defineProps<{ showContext?: boolean }>(), { showContext: true });
 const route = useRoute();
 const session = useSession();
 const aboutOpen = ref(false);
@@ -19,7 +22,7 @@ const navigationItems = [
 const visibleItems = computed(() => navigationItems.filter((item) =>
   session.user.value?.is_admin || item.to === "/chat" || item.to === "/documents"));
 
-const contextTitle = computed(() => route.meta.contextTitle);
+const contextTitle = computed(() => props.showContext ? route.meta.contextTitle : undefined);
 const contextMessage = computed(() => route.meta.contextMessage);
 </script>
 
@@ -37,11 +40,6 @@ const contextMessage = computed(() => route.meta.contextMessage);
       class="sidebar"
       aria-label="Навигация приложения"
     >
-      <div
-        class="sidebar__top"
-        aria-hidden="true"
-      />
-
       <nav
         class="navigation"
         aria-label="Основные разделы"
@@ -59,10 +57,14 @@ const contextMessage = computed(() => route.meta.contextMessage);
           <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
+      <slot name="sidebar" />
     </aside>
 
     <header class="utility-header">
-      <span class="utility-header__title">Помощник по базе знаний</span>
+      <div class="utility-header__brand">
+        <BookMark />
+        <span class="utility-header__title">Помощник по базе знаний</span>
+      </div>
       <div
         v-if="session.user.value"
         class="session-identity"
@@ -72,17 +74,21 @@ const contextMessage = computed(() => route.meta.contextMessage);
           type="button"
           class="session-button utility-header__about"
           aria-haspopup="dialog"
+          title="О системе"
           @click="aboutOpen = true"
         >
-          О системе
+          <ActionIcon name="info" />
+          <span>О системе</span>
         </button>
         <button
           type="button"
           class="session-button"
+          title="Выйти"
           :disabled="session.busy.value"
           @click="session.signOut"
         >
-          Выйти
+          <ActionIcon name="exit" />
+          <span>Выйти</span>
         </button>
       </div>
       <span

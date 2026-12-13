@@ -7,6 +7,39 @@ import { messageResponseSchema } from "../src/api/types";
 const question = "Как подать учебную заявку?";
 const help = "Я помогаю искать ответы в доступных документах. Задайте конкретный вопрос или выберите пример. Специальные команды не нужны. Источники ответа можно открыть в разделе «Источники ответа».";
 
+test("registry_filter_and_audit_details_are_keyboard_accessible", async ({ actors }) => {
+  const page = actors.admin.page;
+  await page.getByRole("link", { name: "Документы", exact: true }).press("Enter");
+  const search = page.getByRole("searchbox", { name: "Поиск по названию" });
+  const row = page.getByRole("button", { name: /Synthetic guidance document/ });
+  await expect(row).toBeVisible();
+  await search.fill("GUIDANCE");
+  await expect(row).toBeVisible();
+  await search.fill("no-result-qa");
+  await expect(row).toHaveCount(0);
+  const empty = page.getByRole("region", { name: "Реестр документов" }).getByRole("status");
+  await expect(empty).toBeVisible();
+  await expect(empty).toHaveText("Ничего не найдено. Измените запрос.");
+  await search.press("Escape");
+  await expect(search).toBeFocused();
+  await expect(row).toBeVisible();
+  await page.getByRole("link", { name: "Аудит", exact: true }).click();
+  const filters = page.getByRole("form", { name: "Фильтры журнала" });
+  await expect(page.locator(".audit-filter-panel")).toBeVisible();
+  await expect(filters).toBeHidden();
+  await page.getByText("Фильтры", { exact: true }).press("Enter");
+  await expect(filters).toBeVisible();
+  const first = page.locator(".audit-table tbody tr").first();
+  await expect(first).toBeVisible();
+  await expect(first.locator("dl")).toBeHidden();
+  await first.getByText("Подробнее", { exact: true }).press("Enter");
+  await expect(first.locator("dl")).toBeVisible();
+  await first.getByText("Подробнее", { exact: true }).press("Enter");
+  await expect(first.locator("dl")).toBeHidden();
+  await page.getByRole("link", { name: "Чат", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/chat$/);
+});
+
 test("guidance_is_authorized_and_choice_only_fills_the_draft", async ({ actors }) => {
   const page = actors.teacher.page;
   const choice = page.getByRole("button", { name: question, exact: true });
@@ -20,7 +53,8 @@ test("guidance_is_authorized_and_choice_only_fills_the_draft", async ({ actors }
   await aboutButton.click();
   const about = page.getByRole("dialog", { name: "О системе" });
   await expect(about).toBeVisible();
-  await expect(about).toContainText("вымышленной компании");
+  await expect(about).toContainText("Права проверяются при каждом открытии");
+  await expect(about).not.toContainText("вымышленной компании");
   await expect(about.getByRole("status")).toContainText(disabled ? "Отключена" : "Тестовый режим");
   await expect(about.getByRole("status")).toContainText("Проверено в");
   await page.keyboard.press("Escape");

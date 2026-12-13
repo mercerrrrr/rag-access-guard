@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import ActionIcon from "@/components/ActionIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import AuditFilters from "@/components/AuditFilters.vue";
 import AuditTable from "@/components/AuditTable.vue";
@@ -9,38 +10,43 @@ import { createAuditState } from "@/composables/useAudit";
 import "@/styles/audit.css";
 const session = useSession(), state = createAuditState(auditApi, session);
 const { items, nextCursor, busy, message } = state;
-let appliedFilters: Filters = {};
-async function load(filters: Filters) { appliedFilters = filters; await state.load(filters); }
+const appliedFilters = ref<Filters>({});
+const filterCount = computed(() => Object.keys(appliedFilters.value).filter(key => key !== "limit").length);
+async function load(filters: Filters) { appliedFilters.value = filters; await state.load(filters); }
 onMounted(() => { void load({}); });
 onUnmounted(state.dispose);
 </script>
 <template>
-  <PageHeader
-    title="Аудит"
-    description="Решения о доступе и изменения политики. Только метаданные, без содержимого документов и запросов."
-  />
+  <PageHeader title="Аудит">
+    <button
+      v-if="session.user.value?.is_admin && !session.protectedBlocked.value"
+      type="button"
+      class="session-button"
+      :disabled="busy"
+      @click="load(appliedFilters)"
+    >
+      <ActionIcon name="refresh" />
+      <span>Обновить журнал</span>
+    </button>
+  </PageHeader>
   <section
     v-if="session.user.value?.is_admin && !session.protectedBlocked.value"
     class="audit-workspace"
     aria-label="Журнал аудита"
   >
-    <AuditFilters
-      :busy="busy"
-      @submit="load"
-    />
-    <div class="audit-actions">
-      <button
-        type="button"
-        class="session-button"
-        :disabled="busy"
-        @click="load(appliedFilters)"
-      >
-        Обновить журнал
-      </button>
-      <p role="status">
-        {{ busy ? 'Загрузка событий…' : `Загружено событий: ${items.length}` }}
-      </p>
-    </div>
+    <details class="audit-filter-panel">
+      <summary>Фильтры<span v-if="filterCount"> ({{ filterCount }})</span></summary>
+      <AuditFilters
+        :busy="busy"
+        @submit="load"
+      />
+    </details>
+    <p
+      class="audit-count"
+      role="status"
+    >
+      {{ busy ? 'Загрузка событий…' : `Загружено событий: ${items.length}` }}
+    </p>
     <p
       v-if="message"
       role="alert"

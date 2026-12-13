@@ -17,6 +17,10 @@ async function mountView(admin = true) {
 it("loads_live_audit_and_clears_identifiers_on_logout", async () => {
   vi.spyOn(auditApi, "list").mockResolvedValue({ items: [auditEvent], next_cursor: null });
   const { wrapper, session } = await mountView(); expect(wrapper.text()).toContain(auditEvent.id);
+  const panel = wrapper.get<HTMLDetailsElement>(".audit-filter-panel");
+  expect(panel.element.open).toBe(false);
+  expect(panel.get("summary").text()).toBe("Фильтры");
+  expect(wrapper.get(".page-header button").text()).toBe("Обновить журнал");
   await session.signOut(); await flushPromises(); expect(wrapper.text()).not.toContain(auditEvent.id);
   expect(wrapper.find("table").exists()).toBe(false); wrapper.unmount();
 });

@@ -34,7 +34,7 @@ it("shows_origin_only_when_returned_by_the_authorized_version_projection", async
   const wrapper = mount(DocumentVersionList, { props: {
     versions: [{ ...version, origin }], canReadContent: true, activeVersionId: version.id,
   } });
-  expect(wrapper.text()).toContain("Демонстрационный документ");
+  expect(wrapper.text()).toContain("Синтетические данные");
   await wrapper.setProps({ versions: [version], canReadContent: false });
   expect(wrapper.text()).toContain("Происхождение публикации не указано");
   expect(wrapper.text()).not.toContain(origin.publisher);

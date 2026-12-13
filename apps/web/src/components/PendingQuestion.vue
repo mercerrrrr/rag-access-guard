@@ -7,10 +7,10 @@ defineProps<{ readonly input: string; readonly phase: ProgressPhase; readonly el
 <template>
   <article class="chat-turn">
     <section aria-label="Вопрос">
-      <h3>Вы</h3><p>{{ input }}</p>
+      <h2>Вы</h2><p>{{ input }}</p>
     </section>
     <section aria-label="Ответ">
-      <h3>Ответ</h3><RequestProgress
+      <h2>Ответ</h2><RequestProgress
         :phase="phase"
         :elapsed="elapsed"
       />

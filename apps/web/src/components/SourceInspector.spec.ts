@@ -54,7 +54,7 @@ it("shows_current_read_revision_and_removes_metadata_when_cleared", async () => 
   expect(wrapper.get(".source-inspector__text").text()).toBe("PRIVATE_SOURCE");
   expect(wrapper.get("details").element.open).toBe(false);
   expect(wrapper.get("details").text()).toContain("Проверено по ревизии 42");
-  expect(wrapper.text()).toContain("Демонстрационный документ");
+  expect(wrapper.text()).toContain("Синтетические данные");
   expect(wrapper.get("details").text()).toContain(source.document_version_id);
   await wrapper.setProps({ content: null });
   expect(wrapper.html()).not.toContain("PRIVATE_SOURCE");

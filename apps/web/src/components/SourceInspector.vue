@@ -26,8 +26,19 @@ defineEmits<{ close: [] }>();
       v-if="content"
       aria-label="Содержимое источника"
     >
+      <h3 class="sr-only">
+        {{ content.title }}
+      </h3>
       <div class="source-inspector__heading">
-        <h3>{{ content.title }}</h3>
+        <details
+          :key="content.chunk_id"
+          class="source-inspector__details"
+        >
+          <summary>Сведения об источнике</summary>
+          <p>Проверено по ревизии {{ content.policy_revision }}</p>
+          <p>Версия: {{ content.document_version_id }}</p>
+          <SourceOrigin :origin="content.origin" />
+        </details>
         <button
           type="button"
           class="session-button"
@@ -39,15 +50,6 @@ defineEmits<{ close: [] }>();
       <p class="source-inspector__text">
         {{ content.text }}
       </p>
-      <details
-        :key="content.chunk_id"
-        class="source-inspector__details"
-      >
-        <summary>Сведения об источнике</summary>
-        <p>Проверено по ревизии {{ content.policy_revision }}</p>
-        <p>Версия: {{ content.document_version_id }}</p>
-        <SourceOrigin :origin="content.origin" />
-      </details>
     </section>
   </div>
 </template>
